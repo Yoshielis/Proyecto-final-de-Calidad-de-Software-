@@ -26,9 +26,693 @@ type Tab =
   | 'reports'
   | 'stats'
   | 'add'
-  | 'pending';
+  | 'pending'
+  | 'dashboard';
+
 const RISK_COLORS: Record<string, string> = { high: '#e74c3c', medium: '#f39c12', low: '#27ae60' };
 
+// ============================================================
+// 📊 GRÁFICOS DEL DASHBOARD
+// ============================================================
+
+// 1. 🥧 PIE CHART
+const PieChart = ({ data, size = 120, showLabels = true }: { data: { label: string; value: number; color: string }[]; size?: number; showLabels?: boolean }) => {
+  const total = data.reduce((sum, item) => sum + item.value, 0);
+  const radius = size / 2 - 10;
+  const center = size / 2;
+  let currentAngle = 0;
+
+  const slices = data.map((item) => {
+    const percentage = (item.value / total) * 100;
+    const angle = (item.value / total) * 2 * Math.PI;
+    const startAngle = currentAngle;
+    const endAngle = currentAngle + angle;
+    currentAngle = endAngle;
+
+    const x1 = center + radius * Math.cos(startAngle);
+    const y1 = center + radius * Math.sin(startAngle);
+    const x2 = center + radius * Math.cos(endAngle);
+    const y2 = center + radius * Math.sin(endAngle);
+    const largeArc = angle > Math.PI ? 1 : 0;
+
+    const pathData = [`M ${center} ${center}`, `L ${x1} ${y1}`, `A ${radius} ${radius} 0 ${largeArc} 1 ${x2} ${y2}`, 'Z'].join(' ');
+    return { ...item, percentage, pathData };
+  });
+
+  return (
+    <div className="flex flex-col items-center">
+      <div style={{ width: size, height: size }}>
+        <svg width={size} height={size}>
+          {slices.map((item, index) => (
+            <path key={index} d={item.pathData} fill={item.color} stroke="#fff" strokeWidth="1.5" className="transition-all duration-300 hover:opacity-80 cursor-pointer" />
+          ))}
+        </svg>
+      </div>
+      {showLabels && (
+        <div className="space-y-0.5 mt-1">
+          {slices.map((item, index) => (
+            <div key={index} className="flex items-center gap-1 text-[8px]">
+              <span className="w-2 h-2 rounded" style={{ background: item.color }} />
+              <span className="font-medium">{item.label}</span>
+              <span className="text-muted-foreground">{item.percentage.toFixed(0)}%</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
+// 2. 📊 HORIZONTAL BAR CHART
+const HorizontalBarChart = ({ data, height = 18 }: { data: { label: string; value: number; max: number; color: string }[]; height?: number }) => {
+  return (
+    <div className="space-y-0.5">
+      {data.map((item, index) => {
+        const percentage = Math.round((item.value / item.max) * 100);
+        return (
+          <div key={index} className="flex items-center gap-1">
+            <span className="text-[7px] font-medium w-10 text-right truncate">{item.label}</span>
+            <div className="flex-1 relative rounded-full overflow-hidden" style={{ height, background: '#e5e7eb' }}>
+              <div className="absolute top-0 left-0 h-full rounded-full flex items-center px-1 text-[6px] text-white font-medium transition-all duration-1000" style={{ width: `${percentage}%`, background: item.color, minWidth: percentage > 0 ? '12px' : '0' }}>
+                {percentage >= 20 && `${percentage}%`}
+              </div>
+            </div>
+            <span className="text-[6px] text-muted-foreground w-4 text-center">{item.value}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
+// 3. 📊 VERTICAL BAR CHART
+const VerticalBarChart = ({ data, height = 100, barWidth = 22 }: { data: { label: string; value: number; max: number; color: string }[]; height?: number; barWidth?: number }) => {
+  const maxValue = Math.max(...data.map(d => d.value || 1));
+  return (
+    <div className="flex justify-center items-end gap-1" style={{ height }}>
+      {data.map((item, index) => {
+        const percentage = (item.value / item.max) * 100;
+        const barHeight = Math.max((item.value / maxValue) * (height - 16), 4);
+        return (
+          <div key={index} className="flex flex-col items-center">
+            <div className="relative rounded-t transition-all duration-1000" style={{ height: barHeight, width: barWidth, background: item.color, minHeight: '4px' }}>
+              <div className="absolute inset-0 flex items-center justify-center text-[6px] text-white font-medium">{percentage >= 15 && `${Math.round(percentage)}%`}</div>
+            </div>
+            <span className="text-[6px] text-muted-foreground mt-0.5 text-center max-w-[24px] leading-tight">{item.label}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
+// 4. ⭕ PROGRESS RING
+const ProgressRing = ({ value, max, label, color, size = 50 }: { value: number; max: number; label: string; color: string; size?: number }) => {
+  const percentage = Math.round((value / max) * 100);
+  const strokeWidth = 5;
+  const radius = (size - strokeWidth) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const offset = circumference - (percentage / 100) * circumference;
+
+  return (
+    <div className="flex flex-col items-center">
+      <div className="relative" style={{ width: size, height: size }}>
+        <svg width={size} height={size} className="transform -rotate-90">
+          <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="#e5e7eb" strokeWidth={strokeWidth} />
+          <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke={color} strokeWidth={strokeWidth} strokeDasharray={circumference} strokeDashoffset={offset} strokeLinecap="round" className="transition-all duration-1000" />
+        </svg>
+        <div className="absolute inset-0 flex items-center justify-center flex-col">
+          <span className="text-[10px] font-bold">{percentage}%</span>
+          <span className="text-[5px] text-muted-foreground">{value}/{max}</span>
+        </div>
+      </div>
+      <span className="text-[6px] text-muted-foreground mt-0.5 text-center max-w-[40px] leading-tight">{label}</span>
+    </div>
+  );
+};
+
+// 5. 🌡️ THERMOMETER
+const ThermometerChart = ({ value, max, label, color = '#3b82f6', unit = '%', size = 28 }: { value: number; max: number; label: string; color?: string; unit?: string; size?: number }) => {
+  const percentage = Math.min((value / max) * 100, 100);
+  return (
+    <div className="flex flex-col items-center">
+      <div className="relative" style={{ width: size, height: size * 2.8 }}>
+        <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-full h-[60%] bg-muted rounded-full overflow-hidden">
+          <div className="absolute bottom-0 left-0 right-0 transition-all duration-1000 rounded-full" style={{ height: `${percentage}%`, background: `linear-gradient(to top, ${color}, ${color}dd)`, borderBottomLeftRadius: '9999px', borderBottomRightRadius: '9999px' }} />
+        </div>
+        <div className="absolute -top-0.5 left-1/2 -translate-x-1/2 w-[70%] aspect-square rounded-full bg-muted" style={{ border: `2px solid ${color}` }} />
+        <div className="absolute -top-0.5 left-1/2 -translate-x-1/2 w-[40%] aspect-square rounded-full transition-all duration-1000" style={{ background: color, opacity: percentage / 100 }} />
+      </div>
+      <div className="mt-0.5 text-center">
+        <span className="text-[10px] font-bold" style={{ color }}>{value}{unit}</span>
+        <p className="text-[5px] text-muted-foreground max-w-[40px] text-center leading-tight">{label}</p>
+      </div>
+    </div>
+  );
+};
+
+// 6. 🚦 TRAFFIC LIGHT
+const TrafficLight = ({ status, label, value, max, size = 24 }: { status: 'success' | 'warning' | 'danger'; label: string; value?: number; max?: number; size?: number }) => {
+  const colors = { success: 'bg-green-500 shadow-green-500/40', warning: 'bg-yellow-500 shadow-yellow-500/40', danger: 'bg-red-500 shadow-red-500/40' };
+  const percentage = value !== undefined && max !== undefined ? Math.round((value / max) * 100) : undefined;
+  return (
+    <div className="flex flex-col items-center">
+      <div className={`rounded-full ${colors[status]} shadow-lg animate-pulse`} style={{ width: size, height: size }} />
+      <span className="text-[6px] font-medium mt-0.5 text-center max-w-[40px] leading-tight">{label}</span>
+      {percentage !== undefined && <span className="text-[5px] text-muted-foreground">{percentage}%</span>}
+    </div>
+  );
+};
+
+// 7. 🍩 DONUT CHART
+const DonutChart = ({ data, size = 80, strokeWidth = 10 }: { data: { label: string; value: number; max: number; color: string }[]; size?: number; strokeWidth?: number }) => {
+  const radius = (size - strokeWidth) / 2;
+  const circumference = 2 * Math.PI * radius;
+  return (
+    <div className="flex flex-wrap justify-center gap-2">
+      {data.map((item, index) => {
+        const percentage = Math.round((item.value / item.max) * 100);
+        const offset = circumference - (percentage / 100) * circumference;
+        return (
+          <div key={index} className="flex flex-col items-center">
+            <div className="relative" style={{ width: size, height: size }}>
+              <svg width={size} height={size} className="transform -rotate-90">
+                <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="#e5e7eb" strokeWidth={strokeWidth} />
+                <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke={item.color} strokeWidth={strokeWidth} strokeDasharray={circumference} strokeDashoffset={offset} strokeLinecap="round" className="transition-all duration-1000" />
+              </svg>
+              <div className="absolute inset-0 flex items-center justify-center flex-col">
+                <span className="text-[10px] font-bold">{percentage}%</span>
+                <span className="text-[5px] text-muted-foreground">{item.value}/{item.max}</span>
+              </div>
+            </div>
+            <span className="text-[6px] mt-0.5 text-center max-w-[40px] font-medium leading-tight">{item.label}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
+// 8. 🔥 HEATMAP
+const ComplianceHeatmap = ({ data }: { data: { label: string; items: { name: string; status: 'success' | 'warning' | 'danger' }[] }[] }) => {
+  const statusColors = { success: 'bg-green-500', warning: 'bg-yellow-500', danger: 'bg-red-500' };
+  const statusSymbols = { success: '✓', warning: '!', danger: '✗' };
+  return (
+    <div className="space-y-0.5">
+      {data.map((row, rowIndex) => (
+        <div key={rowIndex} className="flex items-center gap-1">
+          <span className="text-[6px] w-10 text-right font-medium">{row.label}</span>
+          <div className="flex gap-0.5">
+            {row.items.map((item, colIndex) => (
+              <div key={colIndex} className={`w-4 h-4 text-[6px] rounded ${statusColors[item.status]} flex items-center justify-center text-white font-bold`} title={`${row.label}: ${item.name}`}>
+                {statusSymbols[item.status]}
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+};
+
+// 9. 🕸️ RADAR CHART
+const RadarChart = ({ data, labels, size = 160, maxVal = 5, color = '#3b82f6' }: { data: number[]; labels: string[]; size?: number; maxVal?: number; color?: string }) => {
+  const center = size / 2;
+  const radius = size / 2 - 20;
+  const angleStep = (2 * Math.PI) / labels.length;
+  const points = data.map((val, i) => {
+    const angle = i * angleStep - Math.PI / 2;
+    const r = Math.min((val / maxVal) * radius, radius);
+    return { x: center + r * Math.cos(angle), y: center + r * Math.sin(angle) };
+  });
+  const polygonPoints = points.map(p => `${p.x},${p.y}`).join(' ');
+  return (
+    <div className="flex flex-col items-center">
+      <svg width={size} height={size}>
+        {[0.2, 0.4, 0.6, 0.8, 1].map((level, i) => {
+          const r = level * radius;
+          return <circle key={i} cx={center} cy={center} r={r} fill="none" stroke="#d1d5db" strokeWidth="0.5" strokeDasharray={i === 4 ? 'none' : '2,2'} />;
+        })}
+        {labels.map((_, i) => {
+          const angle = i * angleStep - Math.PI / 2;
+          return <line key={i} x1={center} y1={center} x2={center + radius * Math.cos(angle)} y2={center + radius * Math.sin(angle)} stroke="#d1d5db" strokeWidth="0.5" />;
+        })}
+        <polygon points={polygonPoints} fill={`${color}33`} stroke={color} strokeWidth="1.5" />
+        {points.map((p, i) => <circle key={i} cx={p.x} cy={p.y} r="2.5" fill={color} />)}
+        {labels.map((label, i) => {
+          const angle = i * angleStep - Math.PI / 2;
+          const r = radius + 12;
+          const x = center + r * Math.cos(angle);
+          const y = center + r * Math.sin(angle);
+          return <text key={i} x={x} y={y} textAnchor="middle" dominantBaseline="middle" fontSize="5" fill="#6b7280" className="font-medium">{label}</text>;
+        })}
+      </svg>
+    </div>
+  );
+};
+
+// ============================================================
+// 🎛️ SELECTOR DE VISUALIZACIÓN
+// ============================================================
+const ViewSelector = ({ options, activeView, onChange }: { options: { id: string; label: string; icon: string }[]; activeView: string; onChange: (id: string) => void }) => {
+  return (
+    <div className="flex gap-0.5 bg-muted/50 rounded-full p-0.5 flex-wrap">
+      {options.map((opt) => (
+        <button key={opt.id} onClick={() => onChange(opt.id)} className={`px-1.5 py-0.5 text-[7px] rounded-full transition-all ${activeView === opt.id ? 'bg-blue-600 text-white shadow-sm' : 'text-muted-foreground hover:text-foreground hover:bg-muted'}`}>
+          {opt.icon} {opt.label}
+        </button>
+      ))}
+    </div>
+  );
+};
+
+// ============================================================
+// 📊 QUALITY DASHBOARD - COMPONENTE PRINCIPAL
+// ============================================================
+const QualityDashboard = () => {
+  // ============================================================
+  // 📋 DATOS - ¡MODIFICA AQUÍ LOS VALORES!
+  // ============================================================
+
+  // 🔹 DATOS DE ANÁLISIS (INVEST)
+  const INVEST_DATA = {
+    barData: [
+      { label: 'Correcto', value: 5, max: 5, color: '#27ae60' },
+      { label: 'Factible', value: 5, max: 5, color: '#2ecc71' },
+      { label: 'Completo', value: 2, max: 5, color: '#f39c12' },
+      { label: 'No Ambiguo', value: 2, max: 5, color: '#e74c3c' },
+      { label: 'Priorizado', value: 0, max: 5, color: '#c0392b' },
+    ],
+    pieData: [
+      { label: '✅ Cumplen', value: 5, color: '#27ae60' },
+      { label: '⚠️ Parcial', value: 2, color: '#f39c12' },
+      { label: '❌ No cumplen', value: 2, color: '#e74c3c' },
+    ],
+    verticalData: [
+      { label: 'Correcto', value: 5, max: 5, color: '#27ae60' },
+      { label: 'Factible', value: 5, max: 5, color: '#2ecc71' },
+      { label: 'Completo', value: 2, max: 5, color: '#f39c12' },
+      { label: 'No Amb.', value: 2, max: 5, color: '#e74c3c' },
+      { label: 'Prioriz.', value: 0, max: 5, color: '#c0392b' },
+    ],
+    donutData: [
+      { label: 'Correcto', value: 5, max: 5, color: '#27ae60' },
+      { label: 'Factible', value: 5, max: 5, color: '#2ecc71' },
+      { label: 'Completo', value: 2, max: 5, color: '#f39c12' },
+      { label: 'No Ambiguo', value: 2, max: 5, color: '#e74c3c' },
+      { label: 'Priorizado', value: 0, max: 5, color: '#c0392b' },
+    ],
+    heatmapData: [
+      { label: 'RF3', items: [{ name: 'Completo', status: 'success' as const }, { name: 'Correcto', status: 'success' as const }, { name: 'Abstracto', status: 'success' as const }, { name: 'Factible', status: 'success' as const }, { name: 'Necesario', status: 'success' as const }, { name: 'Priorizado', status: 'danger' as const }, { name: 'No Ambiguo', status: 'warning' as const }] },
+      { label: 'RF4', items: [{ name: 'Completo', status: 'success' as const }, { name: 'Correcto', status: 'success' as const }, { name: 'Abstracto', status: 'success' as const }, { name: 'Factible', status: 'success' as const }, { name: 'Necesario', status: 'success' as const }, { name: 'Priorizado', status: 'danger' as const }, { name: 'No Ambiguo', status: 'warning' as const }] },
+      { label: 'RF6', items: [{ name: 'Completo', status: 'danger' as const }, { name: 'Correcto', status: 'success' as const }, { name: 'Abstracto', status: 'success' as const }, { name: 'Factible', status: 'success' as const }, { name: 'Necesario', status: 'success' as const }, { name: 'Priorizado', status: 'danger' as const }, { name: 'No Ambiguo', status: 'danger' as const }] },
+      { label: 'RF10', items: [{ name: 'Completo', status: 'danger' as const }, { name: 'Correcto', status: 'success' as const }, { name: 'Abstracto', status: 'success' as const }, { name: 'Factible', status: 'success' as const }, { name: 'Necesario', status: 'success' as const }, { name: 'Priorizado', status: 'danger' as const }, { name: 'No Ambiguo', status: 'danger' as const }] },
+      { label: 'RF11', items: [{ name: 'Completo', status: 'danger' as const }, { name: 'Correcto', status: 'success' as const }, { name: 'Abstracto', status: 'success' as const }, { name: 'Factible', status: 'success' as const }, { name: 'Necesario', status: 'success' as const }, { name: 'Priorizado', status: 'danger' as const }, { name: 'No Ambiguo', status: 'success' as const }] },
+    ],
+    hallazgos: [
+      'Ningún requisito tiene prioridad formal asignada',
+      'RF6, RF10 y RF11 presentan ambigüedades y falta de detalle',
+    ]
+  };
+
+  // 🔹 DATOS DE DESARROLLO (ISO/IEC 25010)
+  const DEVELOPMENT_DATA = {
+    usabilidadBar: [
+      { label: 'Inteligibilidad', value: 5, max: 5, color: '#27ae60' },
+      { label: 'Aprendizaje', value: 3, max: 5, color: '#f39c12' },
+      { label: 'Operabilidad', value: 4, max: 5, color: '#2ecc71' },
+      { label: 'Prot. Errores', value: 2, max: 5, color: '#e74c3c' },
+      { label: 'Estética', value: 4, max: 5, color: '#2ecc71' },
+      { label: 'Accesibilidad', value: 5, max: 5, color: '#27ae60' },
+    ],
+    funcionalidadBar: [
+      { label: 'Completitud', value: 5, max: 5, color: '#27ae60' },
+      { label: 'Corrección', value: 3, max: 5, color: '#f39c12' },
+      { label: 'Adecuación', value: 4, max: 5, color: '#2ecc71' },
+    ],
+    usabilidadPie: [
+      { label: '✅ Cumplen', value: 3, color: '#27ae60' },
+      { label: '⚠️ Parcial', value: 2, color: '#f39c12' },
+      { label: '❌ No cumplen', value: 1, color: '#e74c3c' },
+    ],
+    verticalData: [
+      { label: 'Complet.', value: 5, max: 5, color: '#27ae60' },
+      { label: 'Correc.', value: 3, max: 5, color: '#f39c12' },
+      { label: 'Adecuac.', value: 4, max: 5, color: '#2ecc71' },
+      { label: 'Prot.Err.', value: 2, max: 5, color: '#e74c3c' },
+      { label: 'Aprend.', value: 3, max: 5, color: '#f39c12' },
+    ],
+    radarData: [5, 3, 4, 5, 3, 4, 2, 4, 5],
+    radarLabels: ['Complet.', 'Correc.', 'Adecuac.', 'Intelig.', 'Aprend.', 'Operab.', 'Prot.Err.', 'Estét.', 'Acces.'],
+    hallazgos: [
+      'Protección contra errores es el atributo más crítico (solo 2/5 cumplen)',
+      'RF11 no exporta en PDF como se especifica',
+    ]
+  };
+
+  // 🔹 DATOS DE PRUEBAS
+  const TESTING_DATA = {
+    ringsData: [
+      { label: 'Diseñados', value: 17, max: 17, color: '#8e44ad' },
+      { label: 'Documentados', value: 10, max: 17, color: '#3498db' },
+      { label: 'Exitosos', value: 10, max: 17, color: '#27ae60' },
+    ],
+    pieData: [
+      { label: '✅ Exitosos', value: 10, color: '#27ae60' },
+      { label: '⚠️ No Documentados', value: 7, color: '#f39c12' },
+    ],
+    barData: [
+      { label: 'Diseñados', value: 17, max: 17, color: '#8e44ad' },
+      { label: 'Documentados', value: 10, max: 17, color: '#3498db' },
+      { label: 'Exitosos', value: 10, max: 17, color: '#27ae60' },
+    ],
+    thermometerData: [
+      { label: 'Tasa Éxito', value: 100, max: 100, color: '#27ae60', unit: '%' },
+      { label: 'Cobertura', value: 59, max: 100, color: '#f39c12', unit: '%' },
+    ],
+    trafficData: [
+      { status: 'success' as const, label: 'Tasa Éxito', value: 100, max: 100 },
+      { status: 'warning' as const, label: 'Cobertura', value: 59, max: 100 },
+      { status: 'danger' as const, label: 'No Documentados', value: 7, max: 17 },
+    ],
+    hallazgos: [
+      'Solo se documentó el 59% de los casos de prueba diseñados',
+      'Tasa de éxito del 100% en los casos ejecutados'
+    ]
+  };
+
+  // ============================================================
+  // 🎛️ ESTADOS PARA SELECTORES
+  // ============================================================
+  const [analysisView, setAnalysisView] = useState('bars');
+  const [developmentView, setDevelopmentView] = useState('usabilidad');
+  const [testingView, setTestingView] = useState('rings');
+
+  const analysisOptions = [
+    { id: 'bars', label: 'Barras H', icon: '📊' },
+    { id: 'vertical', label: 'Barras V', icon: '📊' },
+    { id: 'pie', label: 'Pastel', icon: '🥧' },
+    { id: 'donut', label: 'Donut', icon: '🍩' },
+    { id: 'heatmap', label: 'Heatmap', icon: '🔥' },
+  ];
+
+  const developmentOptions = [
+    { id: 'usabilidad', label: 'Usabilidad', icon: '👤' },
+    { id: 'funcional', label: 'Funcional', icon: '🎯' },
+    { id: 'pie', label: 'Pastel', icon: '🥧' },
+    { id: 'radar', label: 'Radar', icon: '🕸️' },
+  ];
+
+  const testingOptions = [
+    { id: 'rings', label: 'Anillos', icon: '⭕' },
+    { id: 'pie', label: 'Pastel', icon: '🥧' },
+    { id: 'bars', label: 'Barras', icon: '📊' },
+    { id: 'thermometer', label: 'Termómetros', icon: '🌡️' },
+    { id: 'traffic', label: 'Semáforos', icon: '🚦' },
+  ];
+
+  // ============================================================
+  // 🎨 RENDER DE CADA ETAPA (3 gráficos lado a lado)
+  // ============================================================
+
+  // 🔹 ANÁLISIS - 3 gráficos lado a lado
+  const renderAnalysisView = () => {
+    switch (analysisView) {
+      case 'bars':
+        return (
+          <>
+            <div className="col-span-1"><HorizontalBarChart data={INVEST_DATA.barData} height={18} /></div>
+            <div className="col-span-1 flex justify-center"><VerticalBarChart data={INVEST_DATA.verticalData} height={100} barWidth={22} /></div>
+            <div className="col-span-1 flex justify-center"><PieChart data={INVEST_DATA.pieData} size={110} /></div>
+          </>
+        );
+      case 'vertical':
+        return (
+          <>
+            <div className="col-span-1 flex justify-center"><VerticalBarChart data={INVEST_DATA.verticalData} height={100} barWidth={26} /></div>
+            <div className="col-span-1 flex justify-center"><PieChart data={INVEST_DATA.pieData} size={110} /></div>
+            <div className="col-span-1"><HorizontalBarChart data={INVEST_DATA.barData} height={18} /></div>
+          </>
+        );
+      case 'pie':
+        return (
+          <>
+            <div className="col-span-1 flex justify-center"><PieChart data={INVEST_DATA.pieData} size={120} /></div>
+            <div className="col-span-1"><HorizontalBarChart data={INVEST_DATA.barData} height={18} /></div>
+            <div className="col-span-1 flex justify-center"><DonutChart data={INVEST_DATA.donutData} size={80} strokeWidth={10} /></div>
+          </>
+        );
+      case 'donut':
+        return (
+          <>
+            <div className="col-span-1 flex justify-center"><DonutChart data={INVEST_DATA.donutData} size={90} strokeWidth={10} /></div>
+            <div className="col-span-1 flex justify-center"><PieChart data={INVEST_DATA.pieData} size={110} /></div>
+            <div className="col-span-1"><HorizontalBarChart data={INVEST_DATA.barData} height={18} /></div>
+          </>
+        );
+      case 'heatmap':
+        return (
+          <>
+            <div className="col-span-3 flex justify-center"><ComplianceHeatmap data={INVEST_DATA.heatmapData} /></div>
+          </>
+        );
+      default:
+        return (
+          <>
+            <div className="col-span-1"><HorizontalBarChart data={INVEST_DATA.barData} height={18} /></div>
+            <div className="col-span-1 flex justify-center"><VerticalBarChart data={INVEST_DATA.verticalData} height={100} barWidth={22} /></div>
+            <div className="col-span-1 flex justify-center"><PieChart data={INVEST_DATA.pieData} size={110} /></div>
+          </>
+        );
+    }
+  };
+
+  // 🔹 DESARROLLO - 3 gráficos lado a lado
+  const renderDevelopmentView = () => {
+    switch (developmentView) {
+      case 'usabilidad':
+        return (
+          <>
+            <div className="col-span-1"><HorizontalBarChart data={DEVELOPMENT_DATA.usabilidadBar} height={16} /></div>
+            <div className="col-span-1 flex justify-center"><PieChart data={DEVELOPMENT_DATA.usabilidadPie} size={110} /></div>
+            <div className="col-span-1 flex justify-center"><RadarChart data={DEVELOPMENT_DATA.radarData} labels={DEVELOPMENT_DATA.radarLabels} size={150} /></div>
+          </>
+        );
+      case 'funcional':
+        return (
+          <>
+            <div className="col-span-1"><HorizontalBarChart data={DEVELOPMENT_DATA.funcionalidadBar} height={20} /></div>
+            <div className="col-span-1 flex justify-center"><VerticalBarChart data={DEVELOPMENT_DATA.verticalData} height={100} barWidth={26} /></div>
+            <div className="col-span-1 flex justify-center"><PieChart data={DEVELOPMENT_DATA.usabilidadPie} size={110} /></div>
+          </>
+        );
+      case 'pie':
+        return (
+          <>
+            <div className="col-span-1 flex justify-center"><PieChart data={DEVELOPMENT_DATA.usabilidadPie} size={120} /></div>
+            <div className="col-span-1"><HorizontalBarChart data={DEVELOPMENT_DATA.usabilidadBar} height={16} /></div>
+            <div className="col-span-1 flex justify-center"><RadarChart data={DEVELOPMENT_DATA.radarData} labels={DEVELOPMENT_DATA.radarLabels} size={150} /></div>
+          </>
+        );
+      case 'radar':
+        return (
+          <>
+            <div className="col-span-1 flex justify-center"><RadarChart data={DEVELOPMENT_DATA.radarData} labels={DEVELOPMENT_DATA.radarLabels} size={160} /></div>
+            <div className="col-span-1"><HorizontalBarChart data={DEVELOPMENT_DATA.usabilidadBar} height={16} /></div>
+            <div className="col-span-1 flex justify-center"><PieChart data={DEVELOPMENT_DATA.usabilidadPie} size={110} /></div>
+          </>
+        );
+      default:
+        return (
+          <>
+            <div className="col-span-1"><HorizontalBarChart data={DEVELOPMENT_DATA.usabilidadBar} height={16} /></div>
+            <div className="col-span-1 flex justify-center"><PieChart data={DEVELOPMENT_DATA.usabilidadPie} size={110} /></div>
+            <div className="col-span-1 flex justify-center"><RadarChart data={DEVELOPMENT_DATA.radarData} labels={DEVELOPMENT_DATA.radarLabels} size={150} /></div>
+          </>
+        );
+    }
+  };
+
+  // 🔹 PRUEBAS - 3 gráficos lado a lado
+  const renderTestingView = () => {
+    switch (testingView) {
+      case 'rings':
+        return (
+          <>
+            <div className="col-span-1 flex justify-center gap-1 flex-wrap">
+              {TESTING_DATA.ringsData.map((item, i) => (
+                <ProgressRing key={i} value={item.value} max={item.max} label={item.label} color={item.color} size={50} />
+              ))}
+            </div>
+            <div className="col-span-1 flex justify-center"><PieChart data={TESTING_DATA.pieData} size={110} /></div>
+            <div className="col-span-1"><HorizontalBarChart data={TESTING_DATA.barData} height={18} /></div>
+          </>
+        );
+      case 'pie':
+        return (
+          <>
+            <div className="col-span-1 flex justify-center"><PieChart data={TESTING_DATA.pieData} size={120} /></div>
+            <div className="col-span-1"><HorizontalBarChart data={TESTING_DATA.barData} height={18} /></div>
+            <div className="col-span-1 flex justify-center gap-2 flex-wrap">
+              {TESTING_DATA.ringsData.map((item, i) => (
+                <ProgressRing key={i} value={item.value} max={item.max} label={item.label} color={item.color} size={45} />
+              ))}
+            </div>
+          </>
+        );
+      case 'bars':
+        return (
+          <>
+            <div className="col-span-1"><HorizontalBarChart data={TESTING_DATA.barData} height={20} /></div>
+            <div className="col-span-1 flex justify-center"><PieChart data={TESTING_DATA.pieData} size={110} /></div>
+            <div className="col-span-1 flex justify-center gap-4">
+              {TESTING_DATA.thermometerData.map((item, i) => (
+                <ThermometerChart key={i} value={item.value} max={item.max} label={item.label} color={item.color} unit={item.unit} size={28} />
+              ))}
+            </div>
+          </>
+        );
+      case 'thermometer':
+        return (
+          <>
+            <div className="col-span-1 flex justify-center gap-4">
+              {TESTING_DATA.thermometerData.map((item, i) => (
+                <ThermometerChart key={i} value={item.value} max={item.max} label={item.label} color={item.color} unit={item.unit} size={30} />
+              ))}
+            </div>
+            <div className="col-span-1 flex justify-center"><PieChart data={TESTING_DATA.pieData} size={110} /></div>
+            <div className="col-span-1"><HorizontalBarChart data={TESTING_DATA.barData} height={18} /></div>
+          </>
+        );
+      case 'traffic':
+        return (
+          <>
+            <div className="col-span-1 flex justify-center gap-3">
+              {TESTING_DATA.trafficData.map((item, i) => (
+                <TrafficLight key={i} status={item.status} label={item.label} value={item.value} max={item.max} size={24} />
+              ))}
+            </div>
+            <div className="col-span-1 flex justify-center"><PieChart data={TESTING_DATA.pieData} size={110} /></div>
+            <div className="col-span-1"><HorizontalBarChart data={TESTING_DATA.barData} height={18} /></div>
+          </>
+        );
+      default:
+        return (
+          <>
+            <div className="col-span-1 flex justify-center gap-1 flex-wrap">
+              {TESTING_DATA.ringsData.map((item, i) => (
+                <ProgressRing key={i} value={item.value} max={item.max} label={item.label} color={item.color} size={50} />
+              ))}
+            </div>
+            <div className="col-span-1 flex justify-center"><PieChart data={TESTING_DATA.pieData} size={110} /></div>
+            <div className="col-span-1"><HorizontalBarChart data={TESTING_DATA.barData} height={18} /></div>
+          </>
+        );
+    }
+  };
+
+  // ============================================================
+  // 🖥️ RENDER PRINCIPAL - Etapa 1 ARRIBA, Etapa 2 y 3 ABAJO
+  // ============================================================
+  return (
+    <div className="space-y-4">
+      {/* TÍTULO */}
+      <div className="text-center border-b border-border pb-2">
+        <h2 className="text-lg font-bold text-blue-700 dark:text-blue-400">
+          📊 Sistema Integral de Gestión para la DEO
+        </h2>
+        <p className="text-[10px] text-muted-foreground">
+          Evaluación de Calidad de Software - Dashboard de Resultados
+        </p>
+      </div>
+
+      {/* ============================================================ */}
+      {/* 🎯 ETAPA 1: ANÁLISIS - ARRIBA (OCUPA TODO EL ANCHO) */}
+      {/* ============================================================ */}
+      <div className="bg-card rounded-xl p-3 shadow-sm border border-border">
+        <div className="flex items-center justify-between mb-1">
+          <h3 className="font-bold text-[11px] flex items-center gap-1">
+            <span className="text-blue-600">📋</span> Etapa de Análisis - INVEST
+            <span className="text-[7px] font-normal text-muted-foreground">(5 requisitos)</span>
+          </h3>
+          <ViewSelector options={analysisOptions} activeView={analysisView} onChange={setAnalysisView} />
+        </div>
+
+        <div className="grid grid-cols-3 gap-3 min-h-[130px]">
+          {renderAnalysisView()}
+        </div>
+
+        <div className="mt-2 bg-amber-50 dark:bg-amber-950/20 rounded-lg p-1.5 border border-amber-200 dark:border-amber-800">
+          <p className="text-[7px] font-medium text-amber-800 dark:text-amber-400">🔍 Hallazgos:</p>
+          <ul className="text-[6px] text-amber-700 dark:text-amber-300 list-disc pl-3 space-y-0">
+            {INVEST_DATA.hallazgos.map((h, i) => <li key={i}>{h}</li>)}
+          </ul>
+        </div>
+      </div>
+
+      {/* ============================================================ */}
+      {/* 🎯 ETAPA 2 y 3 - ABAJO EN HORIZONTAL (grid-cols-2) */}
+      {/* ============================================================ */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        
+        {/* ===== ETAPA 2: DESARROLLO ===== */}
+        <div className="bg-card rounded-xl p-3 shadow-sm border border-border">
+          <div className="flex items-center justify-between mb-1">
+            <h3 className="font-bold text-[11px] flex items-center gap-1">
+              <span className="text-green-600">💻</span> Desarrollo - ISO/IEC 25010
+              <span className="text-[7px] font-normal text-muted-foreground">(5 func.)</span>
+            </h3>
+            <ViewSelector options={developmentOptions} activeView={developmentView} onChange={setDevelopmentView} />
+          </div>
+
+          <div className="grid grid-cols-3 gap-2 min-h-[130px]">
+            {renderDevelopmentView()}
+          </div>
+
+          <div className="mt-2 bg-amber-50 dark:bg-amber-950/20 rounded-lg p-1.5 border border-amber-200 dark:border-amber-800">
+            <p className="text-[7px] font-medium text-amber-800 dark:text-amber-400">🔍 Hallazgos:</p>
+            <ul className="text-[6px] text-amber-700 dark:text-amber-300 list-disc pl-3 space-y-0">
+              {DEVELOPMENT_DATA.hallazgos.map((h, i) => <li key={i}>{h}</li>)}
+            </ul>
+          </div>
+        </div>
+
+        {/* ===== ETAPA 3: PRUEBAS ===== */}
+        <div className="bg-card rounded-xl p-3 shadow-sm border border-border">
+          <div className="flex items-center justify-between mb-1">
+            <h3 className="font-bold text-[11px] flex items-center gap-1">
+              <span className="text-purple-600">🧪</span> Pruebas
+              <span className="text-[7px] font-normal text-muted-foreground">(17 casos)</span>
+            </h3>
+            <ViewSelector options={testingOptions} activeView={testingView} onChange={setTestingView} />
+          </div>
+
+          <div className="grid grid-cols-3 gap-2 min-h-[130px]">
+            {renderTestingView()}
+          </div>
+
+          <div className="mt-2 bg-amber-50 dark:bg-amber-950/20 rounded-lg p-1.5 border border-amber-200 dark:border-amber-800">
+            <p className="text-[7px] font-medium text-amber-800 dark:text-amber-400">🔍 Hallazgos:</p>
+            <ul className="text-[6px] text-amber-700 dark:text-amber-300 list-disc pl-3 space-y-0">
+              {TESTING_DATA.hallazgos.map((h, i) => <li key={i}>{h}</li>)}
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      {/* PIE DE PÁGINA */}
+      <div className="text-center text-[7px] text-muted-foreground border-t border-border pt-1.5">
+        <p>📌 Grupo: Desarrollo de Software - Calidad</p>
+        <p className="mt-0.5">Integrantes: Onassis Alvarez · Iveth Vega · Ernesto Botacio · Isaac Vergara</p>
+        <p className="mt-0.5">Universidad Tecnológica de Panamá · 2026</p>
+      </div>
+    </div>
+  );
+};
+
+// ============================================================
+// 🖥️ ADMIN DASHBOARD - COMPONENTE PRINCIPAL
+// ============================================================
 export default function AdminDashboard() {
   const { currentUser } = useAuth();
   const [students, setStudents] = useState<Student[]>([]);
@@ -39,7 +723,7 @@ export default function AdminDashboard() {
   const [selectedStudentStats, setSelectedStudentStats] = useState<any>(null);
   const [selectedStudentId, setSelectedStudentId] = useState<number | null>(null);
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
-  const [activeTab, setActiveTab] = useState<Tab>('students');
+  const [activeTab, setActiveTab] = useState<Tab>('dashboard');
   const [loading, setLoading] = useState(true);
   const [absenceThreshold, setAbsenceThreshold] = useState(3);
   const [moodThreshold, setMoodThreshold] = useState(2);
@@ -47,7 +731,6 @@ export default function AdminDashboard() {
   const [reportFilterStudent, setReportFilterStudent] = useState<number | 'all'>('all');
   const [statsFilterStudent, setStatsFilterStudent] = useState<number | null>(null);
 
-  // Add student form
   const [sName, setSName] = useState('');
   const [sEmail, setSEmail] = useState('');
   const [sCedula, setSCedula] = useState('');
@@ -59,7 +742,6 @@ export default function AdminDashboard() {
   const [sCoordinatorId, setSCoordinatorId] = useState<number>(1);
   const [sMsg, setSMsg] = useState('');
 
-  // Add teacher form
   const [tName, setTName] = useState('');
   const [tEmail, setTEmail] = useState('');
   const [tCedula, setTCedula] = useState('');
@@ -85,10 +767,10 @@ export default function AdminDashboard() {
 
   useEffect(() => { load(); }, []);
   useEffect(() => {
-  if (editingStudent) {
-    setActiveTab('students');
-  }
-}, [editingStudent]);
+    if (editingStudent) {
+      setActiveTab('students');
+    }
+  }, [editingStudent]);
 
   async function handleDeleteStudent(id: number, name: string) {
     if (!confirm(`¿Eliminar a ${name}?`)) return;
@@ -173,22 +855,16 @@ export default function AdminDashboard() {
     setTimeout(() => setSaved(''), 3000);
   }
 
-  async function handleViewStudentStats(studentId: number) {
-    const stats = await getCompleteProgressStats(studentId);
-    setSelectedStudentStats(stats);
-    setSelectedStudentId(studentId);
+  const activeAlerts = students.filter(s => s.alerts.length > 0).length;
+
+  function assignTeachersToStudent(student: Student, teachers: Teacher[]) {
+    const shuffled = [...teachers].sort(() => Math.random() - 0.5);
+    return shuffled.slice(0, 2).map(t => ({
+      teacherId: t.id,
+      teacherName: t.name,
+    }));
   }
 
-  const activeAlerts = students.filter(s => s.alerts.length > 0).length;
-  // 🔥 FUNCIÓN: asignación automática de profesores
-function assignTeachersToStudent(student: Student, teachers: Teacher[]) {
-  const shuffled = [...teachers].sort(() => Math.random() - 0.5);
-
-  return shuffled.slice(0, 2).map(t => ({
-    teacherId: t.id,
-    teacherName: t.name,
-  }));
-}
   const filteredReports = reportFilterStudent === 'all'
     ? dailyReports
     : dailyReports.filter(r => r.studentId === reportFilterStudent);
@@ -225,6 +901,7 @@ function assignTeachersToStudent(student: Student, teachers: Teacher[]) {
       <div className="bg-card rounded-2xl p-6 shadow-sm border border-border">
         <div className="flex flex-wrap gap-1 border-b border-border mb-5 pb-0">
           {[
+            ['dashboard', '📊 Dashboard Calidad'],
             ['students', '📚 Estudiantes'],
             ['teachers', '👨‍🏫 Profesores'],
             ['coordinators', '👔 Coordinadores'],
@@ -243,7 +920,10 @@ function assignTeachersToStudent(student: Student, teachers: Teacher[]) {
           ))}
         </div>
 
-        {/* ========== TABLA DE ESTUDIANTES (con edición) ========== */}
+        {/* DASHBOARD DE CALIDAD */}
+        {activeTab === 'dashboard' && <QualityDashboard />}
+
+        {/* ========== TABLA DE ESTUDIANTES ========== */}
         {activeTab === 'students' && (
           <div className="overflow-x-auto">
             {editingStudent ? (
@@ -256,84 +936,16 @@ function assignTeachersToStudent(student: Student, teachers: Teacher[]) {
                   <input type="text" value={editingStudent.phone || ''} onChange={e => setEditingStudent({ ...editingStudent, phone: e.target.value })} className={inputClass} placeholder="Teléfono" />
                   <input type="text" value={editingStudent.disability || ''} onChange={e => setEditingStudent({ ...editingStudent, disability: e.target.value })} className={inputClass} placeholder="Discapacidad" />
                   <input type="text" value={editingStudent.disabilityCertificate || ''} onChange={e => setEditingStudent({ ...editingStudent, disabilityCertificate: e.target.value })} className={inputClass} placeholder="Certificado" />
-                  {/* ===== SECCIÓN 2: Evaluación de necesidades ===== */}
-
-<select
-  value={editingStudent.disabilityLevel || ''}
-  onChange={e =>
-    setEditingStudent({
-      ...editingStudent,
-      disabilityLevel: e.target.value
-    })
-  }
-  className={inputClass}
->
-  <option value="">Nivel de discapacidad</option>
-  <option value="Leve">Leve</option>
-  <option value="Moderado">Moderado</option>
-  <option value="Severo">Severo</option>
-</select>
-
-<input
-  type="text"
-  value={editingStudent.academicImpact || ''}
-  onChange={e =>
-    setEditingStudent({
-      ...editingStudent,
-      academicImpact: e.target.value
-    })
-  }
-  className={inputClass}
-  placeholder="Impacto académico"
-/>
-
-{/* ===== SECCIÓN 3: Ajustes razonables ===== */}
-
-<input
-  type="text"
-  value={editingStudent.reasonableAdjustments?.join(', ') || ''}
-  onChange={e =>
-    setEditingStudent({
-      ...editingStudent,
-      reasonableAdjustments: e.target.value
-        .split(',')
-        .map(a => a.trim())
-    })
-  }
-  className={inputClass}
-  placeholder="Ajustes razonables (separados por coma)"
-/>
-
-{/* ===== SECCIÓN 4: Plan de apoyo ===== */}
-
-<textarea
-  value={editingStudent.supportPlan || ''}
-  onChange={e =>
-    setEditingStudent({
-      ...editingStudent,
-      supportPlan: e.target.value
-    })
-  }
-  className={inputClass}
-  placeholder="Plan de apoyo individualizado"
-/>
-
-{/* ===== SECCIÓN 5: Documentación soporte ===== */}
-
-<input
-  type="text"
-  value={editingStudent.supportDocuments?.join(', ') || ''}
-  onChange={e =>
-    setEditingStudent({
-      ...editingStudent,
-      supportDocuments: e.target.value
-        .split(',')
-        .map(d => d.trim())
-    })
-  }
-  className={inputClass}
-  placeholder="Documentos soporte"
-/>
+                  <select value={editingStudent.disabilityLevel || ''} onChange={e => setEditingStudent({ ...editingStudent, disabilityLevel: e.target.value })} className={inputClass}>
+                    <option value="">Nivel de discapacidad</option>
+                    <option value="Leve">Leve</option>
+                    <option value="Moderado">Moderado</option>
+                    <option value="Severo">Severo</option>
+                  </select>
+                  <input type="text" value={editingStudent.academicImpact || ''} onChange={e => setEditingStudent({ ...editingStudent, academicImpact: e.target.value })} className={inputClass} placeholder="Impacto académico" />
+                  <input type="text" value={editingStudent.reasonableAdjustments?.join(', ') || ''} onChange={e => setEditingStudent({ ...editingStudent, reasonableAdjustments: e.target.value.split(',').map(a => a.trim()) })} className={inputClass} placeholder="Ajustes razonables" />
+                  <textarea value={editingStudent.supportPlan || ''} onChange={e => setEditingStudent({ ...editingStudent, supportPlan: e.target.value })} className={inputClass} placeholder="Plan de apoyo" />
+                  <input type="text" value={editingStudent.supportDocuments?.join(', ') || ''} onChange={e => setEditingStudent({ ...editingStudent, supportDocuments: e.target.value.split(',').map(d => d.trim()) })} className={inputClass} placeholder="Documentos soporte" />
                   <select value={editingStudent.risk} onChange={e => setEditingStudent({ ...editingStudent, risk: e.target.value as any })} className={inputClass}>
                     <option value="low">Bajo Riesgo</option>
                     <option value="medium">Riesgo Medio</option>
@@ -383,95 +995,49 @@ function assignTeachersToStudent(student: Student, teachers: Teacher[]) {
             )}
           </div>
         )}
+
         {/* ========== EXPEDIENTES PENDIENTES ========== */}
-{activeTab === 'pending' && (
-  <div className="space-y-4">
-    <h2 className="text-2xl font-bold">
-      📂 Expedientes Pendientes
-    </h2>
-
-    <p className="text-muted-foreground text-sm">
-      Estudiantes que requieren validación y activación del expediente.
-    </p>
-
-    {students.filter(s => s.status === 'pending').length === 0 ? (
-      <div className="bg-muted/30 rounded-xl p-6 text-center">
-        <p className="text-muted-foreground">
-          ✅ No hay expedientes pendientes
-        </p>
-      </div>
-    ) : (
-      <div className="space-y-3">
-        {students
-          .filter(s => s.status === 'pending')
-          .map(s => (
-            <div
-              key={s.id}
-              className="bg-muted/30 rounded-2xl p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4"
-            >
-              <div>
-                <h3 className="font-semibold text-lg">
-                  {s.avatar} {s.name}
-                </h3>
-
-                <div className="text-sm text-muted-foreground mt-1 space-y-1">
-                  <p>📧 {s.email}</p>
-                  <p>🪪 {s.cedula || 'Sin cédula'}</p>
-                  <p>
-                    ♿ {s.disability || 'Sin discapacidad registrada'}
-                  </p>
-                </div>
+        {activeTab === 'pending' && (
+          <div className="space-y-4">
+            <h2 className="text-2xl font-bold">📂 Expedientes Pendientes</h2>
+            <p className="text-muted-foreground text-sm">Estudiantes que requieren validación y activación del expediente.</p>
+            {students.filter(s => s.status === 'pending').length === 0 ? (
+              <div className="bg-muted/30 rounded-xl p-6 text-center">
+                <p className="text-muted-foreground">✅ No hay expedientes pendientes</p>
               </div>
-
-              <div className="flex gap-3">
-              
-<button
-  onClick={async () => {
-
-    if (
-      !s.disability ||
-      !s.disabilityLevel ||
-      !s.academicImpact ||
-      !s.supportPlan ||
-      !s.reasonableAdjustments?.length ||
-      !s.supportDocuments?.length
-    ) {
-      alert('⚠️ Complete todas las secciones del expediente');
-      return;
-    }
-
-    const assignedTeachers = assignTeachersToStudent(s, teachers);
-
-    await updateStudent({
-      ...s,
-      status: 'active',
-      assignedTeachers
-    } as any);
-
-    await addAuditLog(
-      `Expediente activado y profesores asignados a ${s.name}`,
-      currentUser!.email,
-      'admin'
-    );
-
-    await load();
-
-    alert('✅ Expediente activado y profesores asignados');
-  }}
-  className="px-4 py-2 rounded-full text-white text-sm"
-  style={{ background: '#27ae60' }}
->
-  ✅ Activar Expediente
-</button>
-
-    
+            ) : (
+              <div className="space-y-3">
+                {students.filter(s => s.status === 'pending').map(s => (
+                  <div key={s.id} className="bg-muted/30 rounded-2xl p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                    <div>
+                      <h3 className="font-semibold text-lg">{s.avatar} {s.name}</h3>
+                      <div className="text-sm text-muted-foreground mt-1 space-y-1">
+                        <p>📧 {s.email}</p>
+                        <p>🪪 {s.cedula || 'Sin cédula'}</p>
+                        <p>♿ {s.disability || 'Sin discapacidad registrada'}</p>
+                      </div>
+                    </div>
+                    <div className="flex gap-3">
+                      <button onClick={async () => {
+                        if (!s.disability || !s.disabilityLevel || !s.academicImpact || !s.supportPlan || !s.reasonableAdjustments?.length || !s.supportDocuments?.length) {
+                          alert('⚠️ Complete todas las secciones del expediente');
+                          return;
+                        }
+                        const assignedTeachers = assignTeachersToStudent(s, teachers);
+                        await updateStudent({ ...s, status: 'active', assignedTeachers } as any);
+                        await addAuditLog(`Expediente activado y profesores asignados a ${s.name}`, currentUser!.email, 'admin');
+                        await load();
+                        alert('✅ Expediente activado y profesores asignados');
+                      }} className="px-4 py-2 rounded-full text-white text-sm" style={{ background: '#27ae60' }}>
+                        ✅ Activar Expediente
+                      </button>
+                    </div>
+                  </div>
+                ))}
               </div>
-            </div>
-          ))}
-      </div>
-    )}
-  </div>
-)}
+            )}
+          </div>
+        )}
 
         {/* ========== TABLA DE PROFESORES ========== */}
         {activeTab === 'teachers' && (
@@ -501,7 +1067,7 @@ function assignTeachersToStudent(student: Student, teachers: Teacher[]) {
           </div>
         )}
 
-        {/* ========== REPORTES DIARIOS POR ESTUDIANTE ========== */}
+        {/* ========== REPORTES DIARIOS ========== */}
         {activeTab === 'reports' && (
           <div className="space-y-4">
             <div className="flex flex-wrap gap-3 items-center">
@@ -531,7 +1097,7 @@ function assignTeachersToStudent(student: Student, teachers: Teacher[]) {
           </div>
         )}
 
-        {/* ========== ESTADÍSTICAS POR ESTUDIANTE ========== */}
+        {/* ========== ESTADÍSTICAS ========== */}
         {activeTab === 'stats' && (
           <div className="space-y-4">
             <div className="flex flex-wrap gap-3 items-center">
