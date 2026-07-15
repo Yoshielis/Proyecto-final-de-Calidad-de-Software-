@@ -36,7 +36,7 @@ const RISK_COLORS: Record<string, string> = { high: '#e74c3c', medium: '#f39c12'
 // ============================================================
 
 // 1. 🥧 PIE CHART
-const PieChart = ({ data, size = 120, showLabels = true }: { data: { label: string; value: number; color: string }[]; size?: number; showLabels?: boolean }) => {
+const PieChart = ({ data, size = 110 }: { data: { label: string; value: number; color: string }[]; size?: number }) => {
   const total = data.reduce((sum, item) => sum + item.value, 0);
   const radius = size / 2 - 10;
   const center = size / 2;
@@ -68,124 +68,21 @@ const PieChart = ({ data, size = 120, showLabels = true }: { data: { label: stri
           ))}
         </svg>
       </div>
-      {showLabels && (
-        <div className="space-y-0.5 mt-1">
-          {slices.map((item, index) => (
-            <div key={index} className="flex items-center gap-1 text-[8px]">
-              <span className="w-2 h-2 rounded" style={{ background: item.color }} />
-              <span className="font-medium">{item.label}</span>
-              <span className="text-muted-foreground">{item.percentage.toFixed(0)}%</span>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-};
-
-// 2. 📊 HORIZONTAL BAR CHART
-const HorizontalBarChart = ({ data, height = 18 }: { data: { label: string; value: number; max: number; color: string }[]; height?: number }) => {
-  return (
-    <div className="space-y-0.5">
-      {data.map((item, index) => {
-        const percentage = Math.round((item.value / item.max) * 100);
-        return (
-          <div key={index} className="flex items-center gap-1">
-            <span className="text-[7px] font-medium w-10 text-right truncate">{item.label}</span>
-            <div className="flex-1 relative rounded-full overflow-hidden" style={{ height, background: '#e5e7eb' }}>
-              <div className="absolute top-0 left-0 h-full rounded-full flex items-center px-1 text-[6px] text-white font-medium transition-all duration-1000" style={{ width: `${percentage}%`, background: item.color, minWidth: percentage > 0 ? '12px' : '0' }}>
-                {percentage >= 20 && `${percentage}%`}
-              </div>
-            </div>
-            <span className="text-[6px] text-muted-foreground w-4 text-center">{item.value}</span>
+      <div className="space-y-0.5 mt-0.5">
+        {slices.map((item, index) => (
+          <div key={index} className="flex items-center gap-1 text-[7px]">
+            <span className="w-2 h-2 rounded" style={{ background: item.color }} />
+            <span className="font-medium">{item.label}</span>
+            <span className="text-muted-foreground">{item.percentage.toFixed(0)}%</span>
           </div>
-        );
-      })}
-    </div>
-  );
-};
-
-// 3. 📊 VERTICAL BAR CHART
-const VerticalBarChart = ({ data, height = 100, barWidth = 22 }: { data: { label: string; value: number; max: number; color: string }[]; height?: number; barWidth?: number }) => {
-  const maxValue = Math.max(...data.map(d => d.value || 1));
-  return (
-    <div className="flex justify-center items-end gap-1" style={{ height }}>
-      {data.map((item, index) => {
-        const percentage = (item.value / item.max) * 100;
-        const barHeight = Math.max((item.value / maxValue) * (height - 16), 4);
-        return (
-          <div key={index} className="flex flex-col items-center">
-            <div className="relative rounded-t transition-all duration-1000" style={{ height: barHeight, width: barWidth, background: item.color, minHeight: '4px' }}>
-              <div className="absolute inset-0 flex items-center justify-center text-[6px] text-white font-medium">{percentage >= 15 && `${Math.round(percentage)}%`}</div>
-            </div>
-            <span className="text-[6px] text-muted-foreground mt-0.5 text-center max-w-[24px] leading-tight">{item.label}</span>
-          </div>
-        );
-      })}
-    </div>
-  );
-};
-
-// 4. ⭕ PROGRESS RING
-const ProgressRing = ({ value, max, label, color, size = 50 }: { value: number; max: number; label: string; color: string; size?: number }) => {
-  const percentage = Math.round((value / max) * 100);
-  const strokeWidth = 5;
-  const radius = (size - strokeWidth) / 2;
-  const circumference = 2 * Math.PI * radius;
-  const offset = circumference - (percentage / 100) * circumference;
-
-  return (
-    <div className="flex flex-col items-center">
-      <div className="relative" style={{ width: size, height: size }}>
-        <svg width={size} height={size} className="transform -rotate-90">
-          <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="#e5e7eb" strokeWidth={strokeWidth} />
-          <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke={color} strokeWidth={strokeWidth} strokeDasharray={circumference} strokeDashoffset={offset} strokeLinecap="round" className="transition-all duration-1000" />
-        </svg>
-        <div className="absolute inset-0 flex items-center justify-center flex-col">
-          <span className="text-[10px] font-bold">{percentage}%</span>
-          <span className="text-[5px] text-muted-foreground">{value}/{max}</span>
-        </div>
-      </div>
-      <span className="text-[6px] text-muted-foreground mt-0.5 text-center max-w-[40px] leading-tight">{label}</span>
-    </div>
-  );
-};
-
-// 5. 🌡️ THERMOMETER
-const ThermometerChart = ({ value, max, label, color = '#3b82f6', unit = '%', size = 28 }: { value: number; max: number; label: string; color?: string; unit?: string; size?: number }) => {
-  const percentage = Math.min((value / max) * 100, 100);
-  return (
-    <div className="flex flex-col items-center">
-      <div className="relative" style={{ width: size, height: size * 2.8 }}>
-        <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-full h-[60%] bg-muted rounded-full overflow-hidden">
-          <div className="absolute bottom-0 left-0 right-0 transition-all duration-1000 rounded-full" style={{ height: `${percentage}%`, background: `linear-gradient(to top, ${color}, ${color}dd)`, borderBottomLeftRadius: '9999px', borderBottomRightRadius: '9999px' }} />
-        </div>
-        <div className="absolute -top-0.5 left-1/2 -translate-x-1/2 w-[70%] aspect-square rounded-full bg-muted" style={{ border: `2px solid ${color}` }} />
-        <div className="absolute -top-0.5 left-1/2 -translate-x-1/2 w-[40%] aspect-square rounded-full transition-all duration-1000" style={{ background: color, opacity: percentage / 100 }} />
-      </div>
-      <div className="mt-0.5 text-center">
-        <span className="text-[10px] font-bold" style={{ color }}>{value}{unit}</span>
-        <p className="text-[5px] text-muted-foreground max-w-[40px] text-center leading-tight">{label}</p>
+        ))}
       </div>
     </div>
   );
 };
 
-// 6. 🚦 TRAFFIC LIGHT
-const TrafficLight = ({ status, label, value, max, size = 24 }: { status: 'success' | 'warning' | 'danger'; label: string; value?: number; max?: number; size?: number }) => {
-  const colors = { success: 'bg-green-500 shadow-green-500/40', warning: 'bg-yellow-500 shadow-yellow-500/40', danger: 'bg-red-500 shadow-red-500/40' };
-  const percentage = value !== undefined && max !== undefined ? Math.round((value / max) * 100) : undefined;
-  return (
-    <div className="flex flex-col items-center">
-      <div className={`rounded-full ${colors[status]} shadow-lg animate-pulse`} style={{ width: size, height: size }} />
-      <span className="text-[6px] font-medium mt-0.5 text-center max-w-[40px] leading-tight">{label}</span>
-      {percentage !== undefined && <span className="text-[5px] text-muted-foreground">{percentage}%</span>}
-    </div>
-  );
-};
-
-// 7. 🍩 DONUT CHART
-const DonutChart = ({ data, size = 80, strokeWidth = 10 }: { data: { label: string; value: number; max: number; color: string }[]; size?: number; strokeWidth?: number }) => {
+// 2. 🍩 DONUT CHART
+const DonutChart = ({ data, size = 90, strokeWidth = 10 }: { data: { label: string; value: number; max: number; color: string }[]; size?: number; strokeWidth?: number }) => {
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   return (
@@ -201,7 +98,7 @@ const DonutChart = ({ data, size = 80, strokeWidth = 10 }: { data: { label: stri
                 <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke={item.color} strokeWidth={strokeWidth} strokeDasharray={circumference} strokeDashoffset={offset} strokeLinecap="round" className="transition-all duration-1000" />
               </svg>
               <div className="absolute inset-0 flex items-center justify-center flex-col">
-                <span className="text-[10px] font-bold">{percentage}%</span>
+                <span className="text-[9px] font-bold">{percentage}%</span>
                 <span className="text-[5px] text-muted-foreground">{item.value}/{item.max}</span>
               </div>
             </div>
@@ -213,70 +110,184 @@ const DonutChart = ({ data, size = 80, strokeWidth = 10 }: { data: { label: stri
   );
 };
 
-// 8. 🔥 HEATMAP
-const ComplianceHeatmap = ({ data }: { data: { label: string; items: { name: string; status: 'success' | 'warning' | 'danger' }[] }[] }) => {
-  const statusColors = { success: 'bg-green-500', warning: 'bg-yellow-500', danger: 'bg-red-500' };
-  const statusSymbols = { success: '✓', warning: '!', danger: '✗' };
+// 3. 📊 HORIZONTAL BAR CHART (barras laterales - para Análisis y Pruebas)
+const HorizontalBarChart = ({ data, height = 16 }: { data: { label: string; value: number; max: number; color: string }[]; height?: number }) => {
   return (
     <div className="space-y-0.5">
-      {data.map((row, rowIndex) => (
-        <div key={rowIndex} className="flex items-center gap-1">
-          <span className="text-[6px] w-10 text-right font-medium">{row.label}</span>
-          <div className="flex gap-0.5">
-            {row.items.map((item, colIndex) => (
-              <div key={colIndex} className={`w-4 h-4 text-[6px] rounded ${statusColors[item.status]} flex items-center justify-center text-white font-bold`} title={`${row.label}: ${item.name}`}>
-                {statusSymbols[item.status]}
+      {data.map((item, index) => {
+        const percentage = Math.round((item.value / item.max) * 100);
+        return (
+          <div key={index} className="flex items-center gap-1">
+            <span className="text-[7px] font-medium w-12 text-right truncate">{item.label}</span>
+            <div className="flex-1 relative rounded-full overflow-hidden" style={{ height, background: '#e5e7eb' }}>
+              <div className="absolute top-0 left-0 h-full rounded-full flex items-center px-1 text-[6px] text-white font-medium transition-all duration-1000" style={{ width: `${percentage}%`, background: item.color, minWidth: percentage > 0 ? '12px' : '0' }}>
+                {percentage >= 20 && `${percentage}%`}
               </div>
-            ))}
+            </div>
+            <span className="text-[6px] text-muted-foreground w-4 text-center">{item.value}</span>
           </div>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 };
 
-// 9. 🕸️ RADAR CHART
-const RadarChart = ({ data, labels, size = 160, maxVal = 5, color = '#3b82f6' }: { data: number[]; labels: string[]; size?: number; maxVal?: number; color?: string }) => {
-  const center = size / 2;
-  const radius = size / 2 - 20;
-  const angleStep = (2 * Math.PI) / labels.length;
-  const points = data.map((val, i) => {
-    const angle = i * angleStep - Math.PI / 2;
-    const r = Math.min((val / maxVal) * radius, radius);
-    return { x: center + r * Math.cos(angle), y: center + r * Math.sin(angle) };
-  });
-  const polygonPoints = points.map(p => `${p.x},${p.y}`).join(' ');
+// 4. 📊 VERTICAL BAR CHART (barras que van hacia arriba - para Desarrollo)
+const VerticalBarChart = ({ 
+  data, 
+  height = 120, 
+  barWidth = 28,
+  showValues = true
+}: { 
+  data: { label: string; value: number; max: number; color: string }[];
+  height?: number;
+  barWidth?: number;
+  showValues?: boolean;
+}) => {
+  const maxValue = Math.max(...data.map(d => d.value || 1));
+  
+  return (
+    <div className="flex justify-center items-end gap-2" style={{ height }}>
+      {data.map((item, index) => {
+        const percentage = (item.value / item.max) * 100;
+        const barHeight = Math.max((item.value / maxValue) * (height - 20), 4);
+        
+        return (
+          <div key={index} className="flex flex-col items-center">
+            <div className="relative rounded-t transition-all duration-1000" 
+                 style={{ 
+                   height: barHeight, 
+                   width: barWidth, 
+                   background: item.color,
+                   minHeight: '4px'
+                 }}>
+              {showValues && (
+                <div className="absolute inset-0 flex items-center justify-center text-[7px] text-white font-medium">
+                  {percentage >= 15 && `${Math.round(percentage)}%`}
+                </div>
+              )}
+            </div>
+            <span className="text-[6px] text-muted-foreground mt-0.5 text-center max-w-[40px] leading-tight">
+              {item.label}
+            </span>
+            {showValues && (
+              <span className="text-[5px] font-bold mt-0.5" style={{ color: item.color }}>
+                {item.value}/{item.max}
+              </span>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
+// 5. 📊 COMBINED VERTICAL BAR CHART (Funcionalidad + Usabilidad - barras agrupadas)
+const CombinedVerticalChart = ({ 
+  data1, 
+  data2, 
+  height = 120,
+  barWidth = 22
+}: { 
+  data1: { label: string; value: number; max: number; color: string }[];
+  data2: { label: string; value: number; max: number; color: string }[];
+  height?: number;
+  barWidth?: number;
+}) => {
+  const allValues = [...data1.map(d => d.value), ...data2.map(d => d.value)];
+  const maxValue = Math.max(...allValues, 1);
+  const gap = 4;
+  const totalBarWidth = barWidth * 2 + gap;
+  
+  return (
+    <div className="flex justify-center items-end gap-4" style={{ height }}>
+      {data1.map((item, index) => {
+        const item2 = data2.find(d => d.label === item.label);
+        const p1 = (item.value / item.max) * 100;
+        const p2 = item2 ? (item2.value / item2.max) * 100 : 0;
+        const h1 = Math.max((item.value / maxValue) * (height - 25), 4);
+        const h2 = item2 ? Math.max((item2.value / maxValue) * (height - 25), 4) : 4;
+        
+        return (
+          <div key={index} className="flex flex-col items-center">
+            <div className="flex items-end gap-1" style={{ height: height - 20 }}>
+              {/* Barra 1 - Funcionalidad */}
+              <div className="relative rounded-t transition-all duration-1000" 
+                   style={{ 
+                     height: h1, 
+                     width: barWidth, 
+                     background: item.color,
+                     minHeight: '4px'
+                   }}>
+                <div className="absolute inset-0 flex items-center justify-center text-[6px] text-white font-medium">
+                  {p1 >= 20 && `${Math.round(p1)}%`}
+                </div>
+              </div>
+              {/* Barra 2 - Usabilidad */}
+              {item2 && (
+                <div className="relative rounded-t transition-all duration-1000" 
+                     style={{ 
+                       height: h2, 
+                       width: barWidth, 
+                       background: item2.color,
+                       minHeight: '4px',
+                       opacity: 0.85
+                     }}>
+                  <div className="absolute inset-0 flex items-center justify-center text-[6px] text-white font-medium">
+                    {p2 >= 20 && `${Math.round(p2)}%`}
+                  </div>
+                </div>
+              )}
+            </div>
+            <span className="text-[5px] text-muted-foreground mt-0.5 text-center max-w-[50px] leading-tight">
+              {item.label}
+            </span>
+            <div className="flex gap-1 text-[4px]">
+              <span className="font-bold" style={{ color: item.color }}>{item.value}</span>
+              {item2 && <span className="font-bold" style={{ color: item2.color }}>{item2.value}</span>}
+            </div>
+          </div>
+        );
+      })}
+      <div className="absolute bottom-0 left-0 right-0 flex justify-center gap-3 mt-1" style={{ marginTop: height - 5 }}>
+        <span className="text-[5px] flex items-center gap-1"><span className="w-2 h-1.5 rounded" style={{ background: '#3b82f6' }}></span>Funcional</span>
+        <span className="text-[5px] flex items-center gap-1"><span className="w-2 h-1.5 rounded" style={{ background: '#f59e0b' }}></span>Usabilidad</span>
+      </div>
+    </div>
+  );
+};
+
+// 6. ⭕ PROGRESS RING
+const ProgressRing = ({ value, max, label, color, size = 45 }: { value: number; max: number; label: string; color: string; size?: number }) => {
+  const percentage = Math.round((value / max) * 100);
+  const strokeWidth = 5;
+  const radius = (size - strokeWidth) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const offset = circumference - (percentage / 100) * circumference;
+
   return (
     <div className="flex flex-col items-center">
-      <svg width={size} height={size}>
-        {[0.2, 0.4, 0.6, 0.8, 1].map((level, i) => {
-          const r = level * radius;
-          return <circle key={i} cx={center} cy={center} r={r} fill="none" stroke="#d1d5db" strokeWidth="0.5" strokeDasharray={i === 4 ? 'none' : '2,2'} />;
-        })}
-        {labels.map((_, i) => {
-          const angle = i * angleStep - Math.PI / 2;
-          return <line key={i} x1={center} y1={center} x2={center + radius * Math.cos(angle)} y2={center + radius * Math.sin(angle)} stroke="#d1d5db" strokeWidth="0.5" />;
-        })}
-        <polygon points={polygonPoints} fill={`${color}33`} stroke={color} strokeWidth="1.5" />
-        {points.map((p, i) => <circle key={i} cx={p.x} cy={p.y} r="2.5" fill={color} />)}
-        {labels.map((label, i) => {
-          const angle = i * angleStep - Math.PI / 2;
-          const r = radius + 12;
-          const x = center + r * Math.cos(angle);
-          const y = center + r * Math.sin(angle);
-          return <text key={i} x={x} y={y} textAnchor="middle" dominantBaseline="middle" fontSize="5" fill="#6b7280" className="font-medium">{label}</text>;
-        })}
-      </svg>
+      <div className="relative" style={{ width: size, height: size }}>
+        <svg width={size} height={size} className="transform -rotate-90">
+          <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="#e5e7eb" strokeWidth={strokeWidth} />
+          <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke={color} strokeWidth={strokeWidth} strokeDasharray={circumference} strokeDashoffset={offset} strokeLinecap="round" className="transition-all duration-1000" />
+        </svg>
+        <div className="absolute inset-0 flex items-center justify-center flex-col">
+          <span className="text-[9px] font-bold">{percentage}%</span>
+          <span className="text-[4px] text-muted-foreground">{value}/{max}</span>
+        </div>
+      </div>
+      <span className="text-[5px] text-muted-foreground mt-0.5 text-center max-w-[35px] leading-tight">{label}</span>
     </div>
   );
 };
 
 // ============================================================
-// 🎛️ SELECTOR DE VISUALIZACIÓN
+// 🎛️ SELECTOR DE VISUALIZACIÓN (2 opciones por etapa)
 // ============================================================
 const ViewSelector = ({ options, activeView, onChange }: { options: { id: string; label: string; icon: string }[]; activeView: string; onChange: (id: string) => void }) => {
   return (
-    <div className="flex gap-0.5 bg-muted/50 rounded-full p-0.5 flex-wrap">
+    <div className="flex gap-0.5 bg-muted/50 rounded-full p-0.5">
       {options.map((opt) => (
         <button key={opt.id} onClick={() => onChange(opt.id)} className={`px-1.5 py-0.5 text-[7px] rounded-full transition-all ${activeView === opt.id ? 'bg-blue-600 text-white shadow-sm' : 'text-muted-foreground hover:text-foreground hover:bg-muted'}`}>
           {opt.icon} {opt.label}
@@ -291,249 +302,219 @@ const ViewSelector = ({ options, activeView, onChange }: { options: { id: string
 // ============================================================
 const QualityDashboard = () => {
   // ============================================================
-  // 📋 DATOS - ¡MODIFICA AQUÍ LOS VALORES!
+  // 📋 DATOS DEL DOCUMENTO FINAL
   // ============================================================
 
   // 🔹 DATOS DE ANÁLISIS (INVEST)
   const INVEST_DATA = {
-    barData: [
+    requisitosData: [
+      { label: 'RF3', value: 7, max: 9, color: '#27ae60' },
+      { label: 'RF4', value: 7, max: 9, color: '#2ecc71' },
+      { label: 'RF6', value: 6, max: 9, color: '#f39c12' },
+      { label: 'RF10', value: 6, max: 9, color: '#f39c12' },
+      { label: 'RF11', value: 7, max: 9, color: '#2ecc71' },
+    ],
+    atributosData: [
       { label: 'Correcto', value: 5, max: 5, color: '#27ae60' },
       { label: 'Factible', value: 5, max: 5, color: '#2ecc71' },
+      { label: 'Necesario', value: 5, max: 5, color: '#27ae60' },
+      { label: 'Único', value: 5, max: 5, color: '#2ecc71' },
+      { label: 'Verificable', value: 5, max: 5, color: '#27ae60' },
+      { label: 'Abstracto', value: 5, max: 5, color: '#2ecc71' },
       { label: 'Completo', value: 2, max: 5, color: '#f39c12' },
-      { label: 'No Ambiguo', value: 2, max: 5, color: '#e74c3c' },
-      { label: 'Priorizado', value: 0, max: 5, color: '#c0392b' },
+      { label: 'No Ambiguo', value: 1, max: 5, color: '#e74c3c' },
+      { label: 'Priorizado', value: 0, max: 5, color: '#e74c3c' },
     ],
     pieData: [
       { label: '✅ Cumplen', value: 5, color: '#27ae60' },
       { label: '⚠️ Parcial', value: 2, color: '#f39c12' },
       { label: '❌ No cumplen', value: 2, color: '#e74c3c' },
     ],
-    verticalData: [
-      { label: 'Correcto', value: 5, max: 5, color: '#27ae60' },
-      { label: 'Factible', value: 5, max: 5, color: '#2ecc71' },
-      { label: 'Completo', value: 2, max: 5, color: '#f39c12' },
-      { label: 'No Amb.', value: 2, max: 5, color: '#e74c3c' },
-      { label: 'Prioriz.', value: 0, max: 5, color: '#c0392b' },
-    ],
-    donutData: [
-      { label: 'Correcto', value: 5, max: 5, color: '#27ae60' },
-      { label: 'Factible', value: 5, max: 5, color: '#2ecc71' },
-      { label: 'Completo', value: 2, max: 5, color: '#f39c12' },
-      { label: 'No Ambiguo', value: 2, max: 5, color: '#e74c3c' },
-      { label: 'Priorizado', value: 0, max: 5, color: '#c0392b' },
-    ],
-    heatmapData: [
-      { label: 'RF3', items: [{ name: 'Completo', status: 'success' as const }, { name: 'Correcto', status: 'success' as const }, { name: 'Abstracto', status: 'success' as const }, { name: 'Factible', status: 'success' as const }, { name: 'Necesario', status: 'success' as const }, { name: 'Priorizado', status: 'danger' as const }, { name: 'No Ambiguo', status: 'warning' as const }] },
-      { label: 'RF4', items: [{ name: 'Completo', status: 'success' as const }, { name: 'Correcto', status: 'success' as const }, { name: 'Abstracto', status: 'success' as const }, { name: 'Factible', status: 'success' as const }, { name: 'Necesario', status: 'success' as const }, { name: 'Priorizado', status: 'danger' as const }, { name: 'No Ambiguo', status: 'warning' as const }] },
-      { label: 'RF6', items: [{ name: 'Completo', status: 'danger' as const }, { name: 'Correcto', status: 'success' as const }, { name: 'Abstracto', status: 'success' as const }, { name: 'Factible', status: 'success' as const }, { name: 'Necesario', status: 'success' as const }, { name: 'Priorizado', status: 'danger' as const }, { name: 'No Ambiguo', status: 'danger' as const }] },
-      { label: 'RF10', items: [{ name: 'Completo', status: 'danger' as const }, { name: 'Correcto', status: 'success' as const }, { name: 'Abstracto', status: 'success' as const }, { name: 'Factible', status: 'success' as const }, { name: 'Necesario', status: 'success' as const }, { name: 'Priorizado', status: 'danger' as const }, { name: 'No Ambiguo', status: 'danger' as const }] },
-      { label: 'RF11', items: [{ name: 'Completo', status: 'danger' as const }, { name: 'Correcto', status: 'success' as const }, { name: 'Abstracto', status: 'success' as const }, { name: 'Factible', status: 'success' as const }, { name: 'Necesario', status: 'success' as const }, { name: 'Priorizado', status: 'danger' as const }, { name: 'No Ambiguo', status: 'success' as const }] },
-    ],
     hallazgos: [
-      'Ningún requisito tiene prioridad formal asignada',
-      'RF6, RF10 y RF11 presentan ambigüedades y falta de detalle',
+      'Ningún requisito tiene prioridad formal (0/5)',
+      '4 de 5 requisitos presentan ambigüedad',
+      'RF6 y RF10 no son completos: faltan validaciones',
     ]
   };
 
   // 🔹 DATOS DE DESARROLLO (ISO/IEC 25010)
   const DEVELOPMENT_DATA = {
-    usabilidadBar: [
-      { label: 'Inteligibilidad', value: 5, max: 5, color: '#27ae60' },
-      { label: 'Aprendizaje', value: 3, max: 5, color: '#f39c12' },
-      { label: 'Operabilidad', value: 4, max: 5, color: '#2ecc71' },
-      { label: 'Prot. Errores', value: 2, max: 5, color: '#e74c3c' },
-      { label: 'Estética', value: 4, max: 5, color: '#2ecc71' },
-      { label: 'Accesibilidad', value: 5, max: 5, color: '#27ae60' },
+    // Datos para barras verticales agrupadas
+    combinedData: {
+      labels: ['Gestionar exp.', 'Consultar exp.', 'Gestionar inf.', 'Registrar rep.', 'Consultar prog.'],
+      funcionalidad: [3, 3, 3, 2, 1],
+      usabilidad: [3, 4, 5, 5, 5],
+      max: [3, 3, 3, 3, 6],
+      colors: ['#3b82f6', '#3b82f6', '#3b82f6', '#3b82f6', '#3b82f6'],
+      colors2: ['#f59e0b', '#f59e0b', '#f59e0b', '#f59e0b', '#f59e0b'],
+    },
+    funcionalidadData: [
+      { label: 'Gestionar exp.', value: 3, max: 3, color: '#3b82f6' },
+      { label: 'Consultar exp.', value: 3, max: 3, color: '#3b82f6' },
+      { label: 'Gestionar inf.', value: 3, max: 3, color: '#3b82f6' },
+      { label: 'Registrar rep.', value: 2, max: 3, color: '#3b82f6' },
+      { label: 'Consultar prog.', value: 1, max: 3, color: '#3b82f6' },
     ],
-    funcionalidadBar: [
-      { label: 'Completitud', value: 5, max: 5, color: '#27ae60' },
-      { label: 'Corrección', value: 3, max: 5, color: '#f39c12' },
-      { label: 'Adecuación', value: 4, max: 5, color: '#2ecc71' },
+    usabilidadData: [
+      { label: 'Gestionar exp.', value: 3, max: 6, color: '#f59e0b' },
+      { label: 'Consultar exp.', value: 4, max: 6, color: '#f59e0b' },
+      { label: 'Gestionar inf.', value: 5, max: 6, color: '#f59e0b' },
+      { label: 'Registrar rep.', value: 5, max: 6, color: '#f59e0b' },
+      { label: 'Consultar prog.', value: 5, max: 6, color: '#f59e0b' },
     ],
-    usabilidadPie: [
-      { label: '✅ Cumplen', value: 3, color: '#27ae60' },
-      { label: '⚠️ Parcial', value: 2, color: '#f39c12' },
-      { label: '❌ No cumplen', value: 1, color: '#e74c3c' },
+    pieData: [
+      { label: '✅ Funcional', value: 12, color: '#3b82f6' },
+      { label: '✅ Usabilidad', value: 22, color: '#f59e0b' },
     ],
-    verticalData: [
-      { label: 'Complet.', value: 5, max: 5, color: '#27ae60' },
-      { label: 'Correc.', value: 3, max: 5, color: '#f39c12' },
-      { label: 'Adecuac.', value: 4, max: 5, color: '#2ecc71' },
-      { label: 'Prot.Err.', value: 2, max: 5, color: '#e74c3c' },
-      { label: 'Aprend.', value: 3, max: 5, color: '#f39c12' },
-    ],
-    radarData: [5, 3, 4, 5, 3, 4, 2, 4, 5],
-    radarLabels: ['Complet.', 'Correc.', 'Adecuac.', 'Intelig.', 'Aprend.', 'Operab.', 'Prot.Err.', 'Estét.', 'Acces.'],
     hallazgos: [
-      'Protección contra errores es el atributo más crítico (solo 2/5 cumplen)',
-      'RF11 no exporta en PDF como se especifica',
+      'Protección contra errores es el atributo más crítico',
+      'RF11 exporta en TXT en lugar de PDF',
+      'RF10 permite múltiples reportes en la misma fecha',
     ]
   };
 
   // 🔹 DATOS DE PRUEBAS
   const TESTING_DATA = {
     ringsData: [
-      { label: 'Diseñados', value: 17, max: 17, color: '#8e44ad' },
-      { label: 'Documentados', value: 10, max: 17, color: '#3498db' },
-      { label: 'Exitosos', value: 10, max: 17, color: '#27ae60' },
+      { label: 'Ejecutados', value: 11, max: 18, color: '#3498db' },
+      { label: 'Exitosos', value: 10, max: 18, color: '#27ae60' },
+      { label: 'Pendientes', value: 7, max: 18, color: '#f39c12' },
+    ],
+    barData: [
+      { label: 'Diseñados', value: 18, max: 18, color: '#8e44ad' },
+      { label: 'Ejecutados', value: 11, max: 18, color: '#3498db' },
+      { label: 'Exitosos', value: 10, max: 18, color: '#27ae60' },
+      { label: 'Fallidos', value: 1, max: 18, color: '#e74c3c' },
+      { label: 'Pendientes', value: 7, max: 18, color: '#f39c12' },
     ],
     pieData: [
       { label: '✅ Exitosos', value: 10, color: '#27ae60' },
-      { label: '⚠️ No Documentados', value: 7, color: '#f39c12' },
+      { label: '❌ Fallidos', value: 1, color: '#e74c3c' },
+      { label: '⏳ Pendientes', value: 7, color: '#f39c12' },
     ],
-    barData: [
-      { label: 'Diseñados', value: 17, max: 17, color: '#8e44ad' },
-      { label: 'Documentados', value: 10, max: 17, color: '#3498db' },
-      { label: 'Exitosos', value: 10, max: 17, color: '#27ae60' },
-    ],
-    thermometerData: [
-      { label: 'Tasa Éxito', value: 100, max: 100, color: '#27ae60', unit: '%' },
-      { label: 'Cobertura', value: 59, max: 100, color: '#f39c12', unit: '%' },
-    ],
-    trafficData: [
-      { status: 'success' as const, label: 'Tasa Éxito', value: 100, max: 100 },
-      { status: 'warning' as const, label: 'Cobertura', value: 59, max: 100 },
-      { status: 'danger' as const, label: 'No Documentados', value: 7, max: 17 },
-    ],
+    tasaExito: 90.9,
+    coberturaCodigo: 77,
     hallazgos: [
-      'Solo se documentó el 59% de los casos de prueba diseñados',
-      'Tasa de éxito del 100% en los casos ejecutados'
+      'Solo se ejecutó el 61% de los casos (11/18)',
+      'Tasa de éxito: 90.9%',
+      'CP2-RF3 falló: error al subir archivos',
     ]
   };
 
   // ============================================================
   // 🎛️ ESTADOS PARA SELECTORES
   // ============================================================
-  const [analysisView, setAnalysisView] = useState('bars');
-  const [developmentView, setDevelopmentView] = useState('usabilidad');
+  const [analysisView, setAnalysisView] = useState('requisitos');
+  const [developmentView, setDevelopmentView] = useState('combinado');
   const [testingView, setTestingView] = useState('rings');
 
   const analysisOptions = [
-    { id: 'bars', label: 'Barras H', icon: '📊' },
-    { id: 'vertical', label: 'Barras V', icon: '📊' },
-    { id: 'pie', label: 'Pastel', icon: '🥧' },
-    { id: 'donut', label: 'Donut', icon: '🍩' },
-    { id: 'heatmap', label: 'Heatmap', icon: '🔥' },
+    { id: 'requisitos', label: 'Requisitos', icon: '📊' },
+    { id: 'atributos', label: 'Atributos', icon: '📋' },
   ];
 
   const developmentOptions = [
-    { id: 'usabilidad', label: 'Usabilidad', icon: '👤' },
-    { id: 'funcional', label: 'Funcional', icon: '🎯' },
-    { id: 'pie', label: 'Pastel', icon: '🥧' },
-    { id: 'radar', label: 'Radar', icon: '🕸️' },
+    { id: 'combinado', label: 'Agrupado', icon: '📊' },
+    { id: 'separado', label: 'Separado', icon: '📋' },
   ];
 
   const testingOptions = [
     { id: 'rings', label: 'Anillos', icon: '⭕' },
-    { id: 'pie', label: 'Pastel', icon: '🥧' },
-    { id: 'bars', label: 'Barras', icon: '📊' },
-    { id: 'thermometer', label: 'Termómetros', icon: '🌡️' },
-    { id: 'traffic', label: 'Semáforos', icon: '🚦' },
+    { id: 'barras', label: 'Barras', icon: '📊' },
   ];
 
   // ============================================================
-  // 🎨 RENDER DE CADA ETAPA (3 gráficos lado a lado)
+  // 🎨 RENDER DE VISUALIZACIONES - ANÁLISIS (3 gráficos)
   // ============================================================
-
-  // 🔹 ANÁLISIS - 3 gráficos lado a lado
   const renderAnalysisView = () => {
     switch (analysisView) {
-      case 'bars':
+      case 'requisitos':
         return (
           <>
-            <div className="col-span-1"><HorizontalBarChart data={INVEST_DATA.barData} height={18} /></div>
-            <div className="col-span-1 flex justify-center"><VerticalBarChart data={INVEST_DATA.verticalData} height={100} barWidth={22} /></div>
-            <div className="col-span-1 flex justify-center"><PieChart data={INVEST_DATA.pieData} size={110} /></div>
+            <div className="col-span-1">
+              <div className="text-[6px] text-muted-foreground text-center mb-0.5">Cumplimiento por requisito</div>
+              <HorizontalBarChart data={INVEST_DATA.requisitosData} height={16} />
+              <div className="text-[6px] text-muted-foreground text-center mt-0.5">Promedio: 73%</div>
+            </div>
+            <div className="col-span-1 flex justify-center">
+              <PieChart data={INVEST_DATA.pieData} size={100} />
+            </div>
+            <div className="col-span-1 flex justify-center">
+              <DonutChart data={INVEST_DATA.requisitosData.slice(0, 3)} size={80} strokeWidth={8} />
+            </div>
           </>
         );
-      case 'vertical':
+      case 'atributos':
         return (
           <>
-            <div className="col-span-1 flex justify-center"><VerticalBarChart data={INVEST_DATA.verticalData} height={100} barWidth={26} /></div>
-            <div className="col-span-1 flex justify-center"><PieChart data={INVEST_DATA.pieData} size={110} /></div>
-            <div className="col-span-1"><HorizontalBarChart data={INVEST_DATA.barData} height={18} /></div>
-          </>
-        );
-      case 'pie':
-        return (
-          <>
-            <div className="col-span-1 flex justify-center"><PieChart data={INVEST_DATA.pieData} size={120} /></div>
-            <div className="col-span-1"><HorizontalBarChart data={INVEST_DATA.barData} height={18} /></div>
-            <div className="col-span-1 flex justify-center"><DonutChart data={INVEST_DATA.donutData} size={80} strokeWidth={10} /></div>
-          </>
-        );
-      case 'donut':
-        return (
-          <>
-            <div className="col-span-1 flex justify-center"><DonutChart data={INVEST_DATA.donutData} size={90} strokeWidth={10} /></div>
-            <div className="col-span-1 flex justify-center"><PieChart data={INVEST_DATA.pieData} size={110} /></div>
-            <div className="col-span-1"><HorizontalBarChart data={INVEST_DATA.barData} height={18} /></div>
-          </>
-        );
-      case 'heatmap':
-        return (
-          <>
-            <div className="col-span-3 flex justify-center"><ComplianceHeatmap data={INVEST_DATA.heatmapData} /></div>
+            <div className="col-span-2">
+              <div className="text-[6px] text-muted-foreground text-center mb-0.5">Atributos INVEST (5 requisitos)</div>
+              <HorizontalBarChart data={INVEST_DATA.atributosData} height={14} />
+            </div>
+            <div className="col-span-1 flex justify-center items-center flex-col">
+              <div className="text-[8px] font-bold text-center">73%</div>
+              <div className="text-[6px] text-muted-foreground text-center">Promedio general</div>
+            </div>
           </>
         );
       default:
-        return (
-          <>
-            <div className="col-span-1"><HorizontalBarChart data={INVEST_DATA.barData} height={18} /></div>
-            <div className="col-span-1 flex justify-center"><VerticalBarChart data={INVEST_DATA.verticalData} height={100} barWidth={22} /></div>
-            <div className="col-span-1 flex justify-center"><PieChart data={INVEST_DATA.pieData} size={110} /></div>
-          </>
-        );
+        return <HorizontalBarChart data={INVEST_DATA.requisitosData} height={16} />;
     }
   };
 
-  // 🔹 DESARROLLO - 3 gráficos lado a lado
+  // ============================================================
+  // 🎨 RENDER DE VISUALIZACIONES - DESARROLLO (con barras verticales)
+  // ============================================================
   const renderDevelopmentView = () => {
     switch (developmentView) {
-      case 'usabilidad':
+      case 'combinado':
         return (
           <>
-            <div className="col-span-1"><HorizontalBarChart data={DEVELOPMENT_DATA.usabilidadBar} height={16} /></div>
-            <div className="col-span-1 flex justify-center"><PieChart data={DEVELOPMENT_DATA.usabilidadPie} size={110} /></div>
-            <div className="col-span-1 flex justify-center"><RadarChart data={DEVELOPMENT_DATA.radarData} labels={DEVELOPMENT_DATA.radarLabels} size={150} /></div>
+            <div className="col-span-2 relative">
+              <div className="text-[6px] text-muted-foreground text-center mb-0.5">Funcionalidad (azul) vs Usabilidad (amarillo) - Barras agrupadas</div>
+              <div className="flex justify-center">
+                <CombinedVerticalChart 
+                  data1={DEVELOPMENT_DATA.funcionalidadData} 
+                  data2={DEVELOPMENT_DATA.usabilidadData} 
+                  height={110}
+                  barWidth={18}
+                />
+              </div>
+              <div className="flex justify-center gap-4 mt-0.5 text-[6px]">
+                <span className="text-green-600">✅ Funcional: 80% (12/15)</span>
+                <span className="text-yellow-600">✅ Usabilidad: 73% (22/30)</span>
+              </div>
+            </div>
+            <div className="col-span-1 flex justify-center items-center flex-col">
+              <PieChart data={DEVELOPMENT_DATA.pieData} size={90} />
+            </div>
           </>
         );
-      case 'funcional':
+      case 'separado':
         return (
           <>
-            <div className="col-span-1"><HorizontalBarChart data={DEVELOPMENT_DATA.funcionalidadBar} height={20} /></div>
-            <div className="col-span-1 flex justify-center"><VerticalBarChart data={DEVELOPMENT_DATA.verticalData} height={100} barWidth={26} /></div>
-            <div className="col-span-1 flex justify-center"><PieChart data={DEVELOPMENT_DATA.usabilidadPie} size={110} /></div>
-          </>
-        );
-      case 'pie':
-        return (
-          <>
-            <div className="col-span-1 flex justify-center"><PieChart data={DEVELOPMENT_DATA.usabilidadPie} size={120} /></div>
-            <div className="col-span-1"><HorizontalBarChart data={DEVELOPMENT_DATA.usabilidadBar} height={16} /></div>
-            <div className="col-span-1 flex justify-center"><RadarChart data={DEVELOPMENT_DATA.radarData} labels={DEVELOPMENT_DATA.radarLabels} size={150} /></div>
-          </>
-        );
-      case 'radar':
-        return (
-          <>
-            <div className="col-span-1 flex justify-center"><RadarChart data={DEVELOPMENT_DATA.radarData} labels={DEVELOPMENT_DATA.radarLabels} size={160} /></div>
-            <div className="col-span-1"><HorizontalBarChart data={DEVELOPMENT_DATA.usabilidadBar} height={16} /></div>
-            <div className="col-span-1 flex justify-center"><PieChart data={DEVELOPMENT_DATA.usabilidadPie} size={110} /></div>
+            <div className="col-span-1">
+              <div className="text-[6px] text-muted-foreground text-center mb-0.5">Funcionalidad (80%)</div>
+              <VerticalBarChart data={DEVELOPMENT_DATA.funcionalidadData} height={100} barWidth={26} />
+            </div>
+            <div className="col-span-1">
+              <div className="text-[6px] text-muted-foreground text-center mb-0.5">Usabilidad (73%)</div>
+              <VerticalBarChart data={DEVELOPMENT_DATA.usabilidadData} height={100} barWidth={26} />
+            </div>
+            <div className="col-span-1 flex justify-center items-center flex-col">
+              <div className="text-[7px] font-bold">80% vs 73%</div>
+              <div className="text-[5px] text-muted-foreground text-center">Usabilidad es el área de mejora</div>
+            </div>
           </>
         );
       default:
-        return (
-          <>
-            <div className="col-span-1"><HorizontalBarChart data={DEVELOPMENT_DATA.usabilidadBar} height={16} /></div>
-            <div className="col-span-1 flex justify-center"><PieChart data={DEVELOPMENT_DATA.usabilidadPie} size={110} /></div>
-            <div className="col-span-1 flex justify-center"><RadarChart data={DEVELOPMENT_DATA.radarData} labels={DEVELOPMENT_DATA.radarLabels} size={150} /></div>
-          </>
-        );
+        return <CombinedVerticalChart data1={DEVELOPMENT_DATA.funcionalidadData} data2={DEVELOPMENT_DATA.usabilidadData} height={110} barWidth={18} />;
     }
   };
 
-  // 🔹 PRUEBAS - 3 gráficos lado a lado
+  // ============================================================
+  // 🎨 RENDER DE VISUALIZACIONES - PRUEBAS (3 gráficos)
+  // ============================================================
   const renderTestingView = () => {
     switch (testingView) {
       case 'rings':
@@ -541,78 +522,42 @@ const QualityDashboard = () => {
           <>
             <div className="col-span-1 flex justify-center gap-1 flex-wrap">
               {TESTING_DATA.ringsData.map((item, i) => (
-                <ProgressRing key={i} value={item.value} max={item.max} label={item.label} color={item.color} size={50} />
-              ))}
-            </div>
-            <div className="col-span-1 flex justify-center"><PieChart data={TESTING_DATA.pieData} size={110} /></div>
-            <div className="col-span-1"><HorizontalBarChart data={TESTING_DATA.barData} height={18} /></div>
-          </>
-        );
-      case 'pie':
-        return (
-          <>
-            <div className="col-span-1 flex justify-center"><PieChart data={TESTING_DATA.pieData} size={120} /></div>
-            <div className="col-span-1"><HorizontalBarChart data={TESTING_DATA.barData} height={18} /></div>
-            <div className="col-span-1 flex justify-center gap-2 flex-wrap">
-              {TESTING_DATA.ringsData.map((item, i) => (
                 <ProgressRing key={i} value={item.value} max={item.max} label={item.label} color={item.color} size={45} />
               ))}
+              <div className="w-full text-center">
+                <span className="text-[6px] font-bold text-green-600">✅ {TESTING_DATA.tasaExito}%</span>
+                <span className="text-[6px] text-muted-foreground mx-0.5">|</span>
+                <span className="text-[6px] text-muted-foreground">Cobertura: {TESTING_DATA.coberturaCodigo}%</span>
+              </div>
+            </div>
+            <div className="col-span-1 flex justify-center">
+              <PieChart data={TESTING_DATA.pieData} size={100} />
+            </div>
+            <div className="col-span-1 flex justify-center">
+              <DonutChart data={TESTING_DATA.barData.slice(0, 3)} size={80} strokeWidth={8} />
             </div>
           </>
         );
-      case 'bars':
+      case 'barras':
         return (
           <>
-            <div className="col-span-1"><HorizontalBarChart data={TESTING_DATA.barData} height={20} /></div>
-            <div className="col-span-1 flex justify-center"><PieChart data={TESTING_DATA.pieData} size={110} /></div>
-            <div className="col-span-1 flex justify-center gap-4">
-              {TESTING_DATA.thermometerData.map((item, i) => (
-                <ThermometerChart key={i} value={item.value} max={item.max} label={item.label} color={item.color} unit={item.unit} size={28} />
-              ))}
+            <div className="col-span-2">
+              <div className="text-[6px] text-muted-foreground text-center mb-0.5">Distribución de casos de prueba</div>
+              <HorizontalBarChart data={TESTING_DATA.barData} height={14} />
             </div>
-          </>
-        );
-      case 'thermometer':
-        return (
-          <>
-            <div className="col-span-1 flex justify-center gap-4">
-              {TESTING_DATA.thermometerData.map((item, i) => (
-                <ThermometerChart key={i} value={item.value} max={item.max} label={item.label} color={item.color} unit={item.unit} size={30} />
-              ))}
+            <div className="col-span-1 flex justify-center items-center flex-col">
+              <div className="text-[7px] font-bold text-center">18 casos</div>
+              <div className="text-[5px] text-muted-foreground text-center">11 ejecutados · 7 pendientes</div>
             </div>
-            <div className="col-span-1 flex justify-center"><PieChart data={TESTING_DATA.pieData} size={110} /></div>
-            <div className="col-span-1"><HorizontalBarChart data={TESTING_DATA.barData} height={18} /></div>
-          </>
-        );
-      case 'traffic':
-        return (
-          <>
-            <div className="col-span-1 flex justify-center gap-3">
-              {TESTING_DATA.trafficData.map((item, i) => (
-                <TrafficLight key={i} status={item.status} label={item.label} value={item.value} max={item.max} size={24} />
-              ))}
-            </div>
-            <div className="col-span-1 flex justify-center"><PieChart data={TESTING_DATA.pieData} size={110} /></div>
-            <div className="col-span-1"><HorizontalBarChart data={TESTING_DATA.barData} height={18} /></div>
           </>
         );
       default:
-        return (
-          <>
-            <div className="col-span-1 flex justify-center gap-1 flex-wrap">
-              {TESTING_DATA.ringsData.map((item, i) => (
-                <ProgressRing key={i} value={item.value} max={item.max} label={item.label} color={item.color} size={50} />
-              ))}
-            </div>
-            <div className="col-span-1 flex justify-center"><PieChart data={TESTING_DATA.pieData} size={110} /></div>
-            <div className="col-span-1"><HorizontalBarChart data={TESTING_DATA.barData} height={18} /></div>
-          </>
-        );
+        return <ProgressRing value={TESTING_DATA.tasaExito} max={100} label="Tasa de Éxito" color="#27ae60" size={45} />;
     }
   };
 
   // ============================================================
-  // 🖥️ RENDER PRINCIPAL - Etapa 1 ARRIBA, Etapa 2 y 3 ABAJO
+  // 🖥️ RENDER PRINCIPAL
   // ============================================================
   return (
     <div className="space-y-4">
@@ -624,21 +569,24 @@ const QualityDashboard = () => {
         <p className="text-[10px] text-muted-foreground">
           Evaluación de Calidad de Software - Dashboard de Resultados
         </p>
+        <p className="text-[8px] text-muted-foreground mt-0.5">
+          Grupo: 1SF132 | I Semestre 2026
+        </p>
       </div>
 
       {/* ============================================================ */}
-      {/* 🎯 ETAPA 1: ANÁLISIS - ARRIBA (OCUPA TODO EL ANCHO) */}
+      {/* ETAPA 1: ANÁLISIS - ARRIBA (100% ancho) - 3 gráficos */}
       {/* ============================================================ */}
       <div className="bg-card rounded-xl p-3 shadow-sm border border-border">
         <div className="flex items-center justify-between mb-1">
           <h3 className="font-bold text-[11px] flex items-center gap-1">
             <span className="text-blue-600">📋</span> Etapa de Análisis - INVEST
-            <span className="text-[7px] font-normal text-muted-foreground">(5 requisitos)</span>
+            <span className="text-[7px] font-normal text-muted-foreground">(5 requisitos • 73%)</span>
           </h3>
           <ViewSelector options={analysisOptions} activeView={analysisView} onChange={setAnalysisView} />
         </div>
 
-        <div className="grid grid-cols-3 gap-3 min-h-[130px]">
+        <div className="grid grid-cols-3 gap-2 min-h-[130px]">
           {renderAnalysisView()}
         </div>
 
@@ -651,11 +599,11 @@ const QualityDashboard = () => {
       </div>
 
       {/* ============================================================ */}
-      {/* 🎯 ETAPA 2 y 3 - ABAJO EN HORIZONTAL (grid-cols-2) */}
+      {/* ETAPA 2 y 3 - ABAJO (grid-cols-2) */}
       {/* ============================================================ */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         
-        {/* ===== ETAPA 2: DESARROLLO ===== */}
+        {/* ETAPA 2: DESARROLLO - con barras verticales */}
         <div className="bg-card rounded-xl p-3 shadow-sm border border-border">
           <div className="flex items-center justify-between mb-1">
             <h3 className="font-bold text-[11px] flex items-center gap-1">
@@ -665,7 +613,7 @@ const QualityDashboard = () => {
             <ViewSelector options={developmentOptions} activeView={developmentView} onChange={setDevelopmentView} />
           </div>
 
-          <div className="grid grid-cols-3 gap-2 min-h-[130px]">
+          <div className="grid grid-cols-3 gap-2 min-h-[140px]">
             {renderDevelopmentView()}
           </div>
 
@@ -677,12 +625,12 @@ const QualityDashboard = () => {
           </div>
         </div>
 
-        {/* ===== ETAPA 3: PRUEBAS ===== */}
+        {/* ETAPA 3: PRUEBAS */}
         <div className="bg-card rounded-xl p-3 shadow-sm border border-border">
           <div className="flex items-center justify-between mb-1">
             <h3 className="font-bold text-[11px] flex items-center gap-1">
               <span className="text-purple-600">🧪</span> Pruebas
-              <span className="text-[7px] font-normal text-muted-foreground">(17 casos)</span>
+              <span className="text-[7px] font-normal text-muted-foreground">(18 casos)</span>
             </h3>
             <ViewSelector options={testingOptions} activeView={testingView} onChange={setTestingView} />
           </div>
@@ -702,9 +650,9 @@ const QualityDashboard = () => {
 
       {/* PIE DE PÁGINA */}
       <div className="text-center text-[7px] text-muted-foreground border-t border-border pt-1.5">
-        <p>📌 Grupo: Desarrollo de Software - Calidad</p>
-        <p className="mt-0.5">Integrantes: Onassis Alvarez · Iveth Vega · Ernesto Botacio · Isaac Vergara</p>
-        <p className="mt-0.5">Universidad Tecnológica de Panamá · 2026</p>
+        <p>📌 Grupo: 1SF132 - Desarrollo de Software</p>
+        <p className="mt-0.5">Integrantes: Isaac Vergara · Ernesto Botacio · Onassis Alvarez · Josephine Martínez · Iveth Vega</p>
+        <p className="mt-0.5">Universidad Tecnológica de Panamá · Facultad de Sistemas Computacionales · I Semestre 2026</p>
       </div>
     </div>
   );
@@ -881,7 +829,6 @@ export default function AdminDashboard() {
         <p className="text-muted-foreground mt-1">Gestión de usuarios, reportes diarios, estadísticas y reglas del sistema</p>
       </div>
 
-      {/* Stats */}
       <div className="grid grid-cols-4 gap-4">
         {[
           { icon: '👥', val: students.length, lbl: 'Estudiantes', color: '#1e4668' },
@@ -897,7 +844,6 @@ export default function AdminDashboard() {
         ))}
       </div>
 
-      {/* Tabs principales */}
       <div className="bg-card rounded-2xl p-6 shadow-sm border border-border">
         <div className="flex flex-wrap gap-1 border-b border-border mb-5 pb-0">
           {[
@@ -920,10 +866,8 @@ export default function AdminDashboard() {
           ))}
         </div>
 
-        {/* DASHBOARD DE CALIDAD */}
         {activeTab === 'dashboard' && <QualityDashboard />}
 
-        {/* ========== TABLA DE ESTUDIANTES ========== */}
         {activeTab === 'students' && (
           <div className="overflow-x-auto">
             {editingStudent ? (
@@ -996,7 +940,6 @@ export default function AdminDashboard() {
           </div>
         )}
 
-        {/* ========== EXPEDIENTES PENDIENTES ========== */}
         {activeTab === 'pending' && (
           <div className="space-y-4">
             <h2 className="text-2xl font-bold">📂 Expedientes Pendientes</h2>
@@ -1039,7 +982,6 @@ export default function AdminDashboard() {
           </div>
         )}
 
-        {/* ========== TABLA DE PROFESORES ========== */}
         {activeTab === 'teachers' && (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -1053,7 +995,6 @@ export default function AdminDashboard() {
           </div>
         )}
 
-        {/* ========== COORDINADORES ========== */}
         {activeTab === 'coordinators' && (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -1067,7 +1008,6 @@ export default function AdminDashboard() {
           </div>
         )}
 
-        {/* ========== REPORTES DIARIOS ========== */}
         {activeTab === 'reports' && (
           <div className="space-y-4">
             <div className="flex flex-wrap gap-3 items-center">
@@ -1097,7 +1037,6 @@ export default function AdminDashboard() {
           </div>
         )}
 
-        {/* ========== ESTADÍSTICAS ========== */}
         {activeTab === 'stats' && (
           <div className="space-y-4">
             <div className="flex flex-wrap gap-3 items-center">
@@ -1130,7 +1069,6 @@ export default function AdminDashboard() {
           </div>
         )}
 
-        {/* ========== AGREGAR PERSONAS ========== */}
         {activeTab === 'add' && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="bg-muted/30 rounded-2xl p-5">
@@ -1172,7 +1110,6 @@ export default function AdminDashboard() {
         )}
       </div>
 
-      {/* Reglas de alertas + auditoría */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div className="bg-card rounded-2xl p-6 shadow-sm border border-border">
           <h3 className="font-semibold text-lg mb-4">⚠️ Reglas de Alertas</h3>
